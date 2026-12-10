@@ -10,14 +10,31 @@ export const routes: Routes = [
   },
   {
     path: 'pos',
-    canActivate: [authGuard, adminGuard],
+    canActivate: [authGuard], // <-- SOLO authGuard (Cualquier usuario logueado puede entrar)
     children: [
-      { path: '', loadComponent: () => import('./features/pos/pages/dashboard-pos/dashboard-pos.component').then(m => m.DashboardPosComponent) },
-      { path: 'venta', loadComponent: () => import('./features/pos/pages/punto-venta/punto-venta.component').then(m => m.PuntoVentaComponent) },
-      { path: 'productos', loadComponent: () => import('./features/pos/pages/lista-productos/lista-productos.component').then(m => m.ListaProductosComponent) },
-      { path: 'departamentos', loadComponent: () => import('./features/pos/pages/lista-departamentos/lista-departamentos.component').then(m => m.ListaDepartamentosComponent) },
+      {
+        path: '',
+        loadComponent: () => import('./features/pos/pages/dashboard-pos/dashboard-pos.component').then(m => m.DashboardPosComponent)
+      },
+      {
+        path: 'venta',
+        loadComponent: () => import('./features/pos/pages/punto-venta/punto-venta.component').then(m => m.PuntoVentaComponent)
+      },
+
+      // --- Rutas exclusivas para Administradores ---
+      {
+        path: 'productos',
+        canActivate: [adminGuard], // <-- Admin
+        loadComponent: () => import('./features/pos/pages/lista-productos/lista-productos.component').then(m => m.ListaProductosComponent)
+      },
+      {
+        path: 'departamentos',
+        canActivate: [adminGuard], // <-- Admin
+        loadComponent: () => import('./features/pos/pages/lista-departamentos/lista-departamentos.component').then(m => m.ListaDepartamentosComponent)
+      },
       {
         path: 'inventario',
+        canActivate: [adminGuard], // <-- Admin
         loadComponent: () => import('./features/pos/pages/inventario/inventario.component').then(m => m.InventarioComponent),
         children: [
           { path: '', redirectTo: 'agregar', pathMatch: 'full' },
@@ -27,10 +44,26 @@ export const routes: Routes = [
           { path: 'movimientos', loadComponent: () => import('./features/pos/pages/inventario/movimientos/movimientos.component').then(m => m.MovimientosComponent) },
         ]
       },
-      { path: 'ventas-reporte', loadComponent: () => import('./features/pos/pages/reporte-ventas/reporte-ventas.component').then(m => m.ReporteVentasComponent) },
-      { path: 'cierre-caja', loadComponent: () => import('./features/pos/pages/cierre-caja/cierre-caja.component').then(m => m.CierreCajaComponent) },
-      { path: 'sucursales', loadComponent: () => import('./features/pos/pages/sucursales/sucursales.component').then(m => m.SucursalesComponent) },
-      { path: 'configuracion', loadComponent: () => import('./features/pos/pages/configuracion-pos/configuracion-pos.component').then(m => m.ConfiguracionPosComponent) }
+      {
+        path: 'ventas-reporte',
+        canActivate: [adminGuard], // <-- Admin
+        loadComponent: () => import('./features/pos/pages/reporte-ventas/reporte-ventas.component').then(m => m.ReporteVentasComponent)
+      },
+      {
+        path: 'cierre-caja',
+        canActivate: [adminGuard], // <-- Admin
+        loadComponent: () => import('./features/pos/pages/cierre-caja/cierre-caja.component').then(m => m.CierreCajaComponent)
+      },
+      {
+        path: 'sucursales',
+        canActivate: [adminGuard], // <-- Admin
+        loadComponent: () => import('./features/pos/pages/sucursales/sucursales.component').then(m => m.SucursalesComponent)
+      },
+      {
+        path: 'configuracion',
+        canActivate: [adminGuard], // <-- Admin
+        loadComponent: () => import('./features/pos/pages/configuracion-pos/configuracion-pos.component').then(m => m.ConfiguracionPosComponent)
+      }
     ]
   },
   { path: '', redirectTo: 'pos', pathMatch: 'full' },

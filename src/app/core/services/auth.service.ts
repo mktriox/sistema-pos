@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, computed } from '@angular/core';
+import {Injectable, inject, signal, computed, NgZone} from '@angular/core';
 import { StorageService } from './storage.service';
 import { Usuario } from '../models/usuario.model';
 import { Router } from '@angular/router';
@@ -10,6 +10,11 @@ export class AuthService {
 
   private readonly KEY_USERS = 'fid_usuarios';
   private readonly KEY_SESSION = 'fid_sesion';
+
+  //--- Logica de cierre por Inactividad / Bloqueo----
+  private timeoutId: any;
+  private readonly TIEMPO_INACTIVIDAD_MS = 15 *60 *1000; //15 minutos
+  private ngZone = inject(NgZone);
 
   // Usuarios por defecto si la base está vacía
   private usuariosBase: Usuario[] = [
@@ -33,6 +38,60 @@ export class AuthService {
     if (!this.storage.get(this.KEY_USERS)) {
       this.storage.set(this.KEY_USERS, this.usuariosBase);
     }
+    this.iniciarDetectorInactividad();
+  }
+
+  private iniciarDetectorInactividad() {
+    //1. Escuchar cuando la pestaña se oculta
+    document.addEventListener('visibilitychange', () => {
+      if(document.hidden){
+        // La página se ocultó. Iniciamos un temporizador de seguridad.
+        // Si el usuario no vuelve en X minutos, cerramos sesión.
+        this.iniciarTemporizadorCierre();
+      }else{
+        // La página volvió a ser visible. Cancelamos el temporizador.
+        this.cancelarTemporizador();
+      }
+    });
+
+    // 2. Escuchar la actividad del usuario (mouse, teclado) para reiniciar el temporizador
+    // Solo lo hacemos si la página está visible.
+    ['mousemove', 'keydown', 'click', 'scroll'].forEach(evento => {
+      document.addEventListener(evento, () => {
+        if (!document.hidden && this._usuarioActual()) {
+          this.reiniciarTemporizador();
+        }
+      }, { passive: true });
+    });
+
+  }
+
+  private iniciarTemporizadorCierre(){
+    this.cancelarTemporizador();
+    //Usamos NgZone para asegurar que la direccion funcione bien
+    this.timeoutId = setTimeout(() =>{
+      if(this.usuarioActual()){
+        console.log("Cerrando sesión por inactividad/bloqueo....");
+        this.logout();
+        //opcional: Mostrar un mensaje al usuario al volver
+        alert('Tu sesión ha expirado por seguridad.');
+      }
+    },this.TIEMPO_INACTIVIDAD_MS);
+  }
+
+  private cancelarTemporizador(){
+    if(this.timeoutId){
+      clearTimeout(this.timeoutId);
+      this.timeoutId = null;
+    }
+  }
+
+  private reiniciarTemporizador(){
+    this.cancelarTemporizador();
+    //Solo reiniciamos si el usuario está logueado
+    if(this.usuarioActual()){
+      this.iniciarTemporizadorCierre()
+    }
   }
 
   login(usuario: string, password: string): boolean {
@@ -46,6 +105,7 @@ export class AuthService {
   }
 
   logout() {
+    this.cancelarTemporizador();
     this._usuarioActual.set(null);
     this.storage.remove(this.KEY_SESSION);
     this.router.navigate(['/login']);

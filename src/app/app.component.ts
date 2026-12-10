@@ -4,6 +4,7 @@ import { NotificationService } from './core/services/notification.service';
 import { AuthService } from './core/services/auth.service';
 import { CommonModule } from '@angular/common';
 import { SupabaseService } from './core/services/supabase.service';
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -31,15 +32,17 @@ import { SupabaseService } from './core/services/supabase.service';
 
         <!-- Menú de navegación -->
         <nav class="tabs">
-          <a routerLink="/pos" routerLinkActive="active" class="tab">🛒 Punto de Venta</a>
-          <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes</a>
-          <a routerLink="/pos/cierre-caja" routerLinkActive="active" class="tab">🔒 Cierre de Caja</a>
+          <a routerLink="/pos" routerLinkActive="active" class="tab" [routerLinkActiveOptions]="{exact: true}">🛒 Punto de Venta</a>
+
           @if (auth.isAdmin()) {
+            <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes</a>
+            <a routerLink="/pos/cierre-caja" routerLinkActive="active" class="tab">🔒 Cierre de Caja</a>
             <a routerLink="/pos/configuracion" routerLinkActive="active" class="tab">⚙️ Configuración</a>
           }
         </nav>
       }
 
+      <!-- Solo un router-outlet -->
       <router-outlet />
 
       <div class="toasts">
@@ -50,7 +53,6 @@ import { SupabaseService } from './core/services/supabase.service';
         }
       </div>
     </div>
-      <router-outlet />
   `,
   styles: [`
     .tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
@@ -62,7 +64,7 @@ import { SupabaseService } from './core/services/supabase.service';
 export class AppComponent {
   readonly notifications = inject(NotificationService);
   readonly auth = inject(AuthService);
-  private supa= inject(SupabaseService);
+  private supa = inject(SupabaseService);
 
   isDarkMode = false;
 
@@ -73,6 +75,7 @@ export class AppComponent {
       this.isDarkMode = true;
       document.body.classList.add('dark-mode');
     }
+
     // Revisar sesión cada 1 minuto si hay un usuario logueado
     setInterval(async () => {
       const currentUser = this.auth.usuarioActual();
@@ -84,7 +87,8 @@ export class AppComponent {
             .eq('id', currentUser.id)
             .single();
 
-          if (error || !data) {
+          // SOLO cerramos si la consulta fue exitosa (no hay error) y el usuario no existe
+          if (!error && !data) {
             this.auth.logout();
             alert('Tu sesión ha sido cerrada por un administrador.');
           }

@@ -51,11 +51,8 @@ export class LoginComponent {
 
   ingresar() {
     if (this.auth.login(this.usuario, this.password)) {
-      if (this.auth.isAdmin()) {
-        this.router.navigate(['/dashboard']);
-      } else {
-        this.router.navigate(['/clientes']);
-      }
+      // Redirigir a TODOS los usuarios al POS (el admin verá más opciones en el menú)
+      this.router.navigate(['/pos']);
     } else {
       this.error = 'Credenciales incorrectas';
     }

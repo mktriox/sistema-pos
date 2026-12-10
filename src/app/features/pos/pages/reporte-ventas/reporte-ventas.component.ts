@@ -24,13 +24,14 @@ import { NotificationService } from '../../../../core/services/notification.serv
         </div>
       </div>
 
-      <button class="btn-primary" (click)="buscar()">🔍 Buscar Ventas</button>
-      <div style="display: flex; gap: 12px;">
+      <!-- Botones de Acción (ÚNICO BLOQUE) -->
+      <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 24px;">
         <button class="btn-primary" (click)="buscar()">🔍 Buscar Ventas</button>
         <button class="btn-success" (click)="exportarCSV()" [disabled]="ventas().length === 0">
           📥 Exportar a Excel
         </button>
       </div>
+
       <!-- Resumen -->
       @if (ventas().length > 0) {
         <div style="display: flex; gap: 20px; margin-top: 24px; margin-bottom: 24px;">
@@ -117,7 +118,6 @@ export class ReporteVentasComponent {
     });
 
     // 3. Crear el archivo y forzar la descarga
-    // El caracter \uFEFF es para que Excel lea los acentos correctamente
     const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
