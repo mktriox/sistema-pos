@@ -9,14 +9,14 @@ import { SupabaseService } from './core/services/supabase.service';
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule],
   template: `
-    <nav class="tabs">
+    <div style="width: 100%; padding: 12px 24px; max-width: 1400px; margin: 0 auto">
       <a routerLink="/pos" routerLinkActive="active" class="tab">🛒 Punto de Venta</a>
       <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes</a>
       <a routerLink="/pos/cierre-caja" routerLinkActive="active" class="tab">🔒 Cierre de Caja</a>
       @if (auth.isAdmin()) {
         <a routerLink="/pos/configuracion" routerLinkActive="active" class="tab">⚙️ Configuración</a>
       }
-    </nav>
+    </div>
       <router-outlet />
   `,
   styles: [`

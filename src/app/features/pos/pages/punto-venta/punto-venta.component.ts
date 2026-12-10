@@ -20,7 +20,7 @@ interface ItemVenta {
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; height: calc(100vh - 200px);">
+    <div style="display: grid; grid-template-columns: 2.2fr 1fr; gap: 16px; height: calc(100vh - 140px); margin-top: 10px;">
 
       <!-- PANEL IZQUIERDO: Búsqueda y Tabla de Venta -->
       <!-- PANEL IZQUIERDO: Ticket de Venta (Estilo Abarrotes) -->

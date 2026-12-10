@@ -5,10 +5,11 @@ import { ProductosService, Producto } from '../../../services/productos.service'
 import { DepartamentosService } from '../../../services/departamentos.service';
 import { FormsModule } from '@angular/forms';
 
+
 @Component({
   selector: 'app-bajos-stock',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, FormsModule],
   template: `
     <div>
       <!-- Cabecera con Título y Botón de Exportar -->
