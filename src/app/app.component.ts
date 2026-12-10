@@ -9,13 +9,46 @@ import { SupabaseService } from './core/services/supabase.service';
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule],
   template: `
-    <div style="width: 100%; padding: 12px 24px; max-width: 1400px; margin: 0 auto">
-      <a routerLink="/pos" routerLinkActive="active" class="tab">🛒 Punto de Venta</a>
-      <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes</a>
-      <a routerLink="/pos/cierre-caja" routerLinkActive="active" class="tab">🔒 Cierre de Caja</a>
-      @if (auth.isAdmin()) {
-        <a routerLink="/pos/configuracion" routerLinkActive="active" class="tab">⚙️ Configuración</a>
+    <div style="width: 100%; padding: 12px 24px; max-width: 1400px; margin: 0 auto;">
+
+      <!-- Solo mostramos la cabecera y el menú si el usuario está logueado -->
+      @if (auth.usuarioActual()) {
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+          <div>
+            <h1>Sistema POS</h1>
+            <p style="color: var(--text-muted); margin-bottom: 20px;">
+              Bienvenido, <strong>{{ auth.usuarioActual()?.nombre }}</strong>
+            </p>
+          </div>
+
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <button class="btn-primary btn-sm" style="background: #f1f5f9; color: #334155; border: 1px solid var(--border);" (click)="toggleTheme()">
+              @if (isDarkMode) { ☀️ Modo Claro } @else { 🌙 Modo Oscuro }
+            </button>
+            <button class="btn-danger btn-sm" (click)="auth.logout()">Cerrar Sesión</button>
+          </div>
+        </div>
+
+        <!-- Menú de navegación -->
+        <nav class="tabs">
+          <a routerLink="/pos" routerLinkActive="active" class="tab">🛒 Punto de Venta</a>
+          <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes</a>
+          <a routerLink="/pos/cierre-caja" routerLinkActive="active" class="tab">🔒 Cierre de Caja</a>
+          @if (auth.isAdmin()) {
+            <a routerLink="/pos/configuracion" routerLinkActive="active" class="tab">⚙️ Configuración</a>
+          }
+        </nav>
       }
+
+      <router-outlet />
+
+      <div class="toasts">
+        @for (n of notifications.notificaciones(); track n.id) {
+          <div class="toast toast-{{ n.tipo }}" (click)="notifications.remove(n.id)">
+            {{ n.mensaje }}
+          </div>
+        }
+      </div>
     </div>
       <router-outlet />
   `,

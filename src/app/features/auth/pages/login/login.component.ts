@@ -12,7 +12,7 @@ import { Router } from '@angular/router';
     <div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg-body);">
       <div class="card" style="width: 100%; max-width: 400px; padding: 40px;">
         <div style="text-align: center; margin-bottom: 32px;">
-          <h1 style="color: var(--primary);">Fidelización</h1>
+          <h1 style="color: var(--primary);">Punto Venta</h1>
           <p style="color: var(--text-muted);">Inicia sesión para continuar</p>
         </div>
 
