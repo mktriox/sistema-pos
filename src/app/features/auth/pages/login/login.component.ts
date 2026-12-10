@@ -34,8 +34,8 @@ import { Router } from '@angular/router';
         </button>
 
         <div style="margin-top: 24px; font-size: 0.8rem; color: var(--text-muted); text-align: center;">
-          <p><strong>Demo Admin:</strong> admin / admin123</p>
-          <p><strong>Demo Vendedor:</strong> vendedor / vendedor123</p>
+          <p><strong>Admin:</strong> admin / admin</p>
+          <p><strong>Vendedor:</strong> vendedor / vendedor123</p>
         </div>
       </div>
     </div>
@@ -49,9 +49,11 @@ export class LoginComponent {
   password = '';
   error = '';
 
-  ingresar() {
-    if (this.auth.login(this.usuario, this.password)) {
-      // Redirigir a TODOS los usuarios al POS (el admin verá más opciones en el menú)
+  async ingresar() {
+    // Forzamos la validación contra Supabase
+    const exito = await this.auth.login(this.usuario, this.password);
+
+    if (exito) {
       this.router.navigate(['/pos']);
     } else {
       this.error = 'Credenciales incorrectas';

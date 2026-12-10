@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
+import {superadminGuard} from "./core/guards/superadmin.guard";
 
 export const routes: Routes = [
   {
@@ -50,13 +51,17 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pos/pages/reporte-ventas/reporte-ventas.component').then(m => m.ReporteVentasComponent)
       },
       {
+        path: 'apertura',
+        loadComponent: () => import('./features/pos/pages/apertura-caja/apertura-caja.component').then(m => m.AperturaCajaComponent)
+      },
+      {
         path: 'cierre-caja',
-        canActivate: [adminGuard], // <-- Admin
+        canActivate: [authGuard],
         loadComponent: () => import('./features/pos/pages/cierre-caja/cierre-caja.component').then(m => m.CierreCajaComponent)
       },
       {
         path: 'sucursales',
-        canActivate: [adminGuard], // <-- Admin
+        canActivate: [superadminGuard], // <-- Admin
         loadComponent: () => import('./features/pos/pages/sucursales/sucursales.component').then(m => m.SucursalesComponent)
       },
       {

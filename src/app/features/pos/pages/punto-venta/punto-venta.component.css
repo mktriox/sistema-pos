@@ -1,0 +1,37 @@
+.pos-container {
+  display: grid;
+  grid-template-columns: 2.2fr 1fr;
+  gap: 16px;
+  height: calc(100vh - 160px);
+  margin-top: 10px;
+}
+
+@media (max-width: 1024px) {
+  .pos-container {
+    grid-template-columns: 1.5fr 1fr;
+    height: calc(100vh - 140px);
+  }
+}
+
+@media (max-width: 768px) {
+  .pos-container {
+    grid-template-columns: 1fr;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-ticket {
+    order: -1;
+    height: 400px;
+    margin-bottom: 16px;
+  }
+  .panel-catalogo {
+    height: 500px;
+  }
+  .pos-buscador {
+    flex-direction: column;
+  }
+  .pos-buscador input {
+    width: 100%;
+  }
+}

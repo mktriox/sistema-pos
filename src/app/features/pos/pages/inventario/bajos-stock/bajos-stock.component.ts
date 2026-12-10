@@ -1,9 +1,9 @@
-import { Component, inject, computed, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { ProductosService, Producto } from '../../../services/productos.service';
-import { DepartamentosService } from '../../../services/departamentos.service';
-import { FormsModule } from '@angular/forms';
+import {Component, computed, inject, signal} from '@angular/core';
+import {CommonModule} from '@angular/common';
+import {RouterLink} from '@angular/router';
+import {ProductosService} from '../../../services/productos.service';
+import {DepartamentosService} from '../../../services/departamentos.service';
+import {FormsModule} from '@angular/forms';
 
 
 @Component({
@@ -13,10 +13,12 @@ import { FormsModule } from '@angular/forms';
   template: `
     <div>
       <!-- Cabecera con Título y Botón de Exportar -->
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
         <div>
           <h2 style="color: var(--danger); margin-bottom: 4px;">⚠️ Productos Bajos en Inventario</h2>
-          <p style="color: var(--text-muted); font-size: 0.9rem;">Listado de productos que necesitan reposición urgente.</p>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">Listado de productos que necesitan reposición
+            urgente.</p>
         </div>
 
         <div style="display: flex; gap: 12px;">
@@ -33,14 +35,20 @@ import { FormsModule } from '@angular/forms';
       </div>
 
       <!-- Tarjeta de Resumen Dinámico -->
-      <div class="card" style="display: flex; gap: 24px; padding: 20px; margin-bottom: 20px; background: var(--bg-body); border-left: 4px solid var(--warning);">
+      <div class="card"
+           style="display: flex; gap: 24px; padding: 20px; margin-bottom: 20px; background: var(--bg-body); border-left: 4px solid var(--warning);">
         <div>
-          <p style="font-size: 0.8rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Total Críticos</p>
+          <p
+            style="font-size: 0.8rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">
+            Total Críticos</p>
           <h3 style="font-size: 1.8rem; margin: 0; color: var(--warning);">{{ productosBajos().length }} Productos</h3>
         </div>
         <div style="border-left: 1px solid var(--border); padding-left: 24px;">
-          <p style="font-size: 0.8rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">Valor Estimado a Reponer</p>
-          <h3 style="font-size: 1.8rem; margin: 0; color: var(--text-main);">$ {{ valorReposicion() | number:'1.0-0' }}</h3>
+          <p
+            style="font-size: 0.8rem; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px;">
+            Valor Estimado a Reponer</p>
+          <h3 style="font-size: 1.8rem; margin: 0; color: var(--text-main);">
+            $ {{ valorReposicion() | number:'1.0-0' }}</h3>
         </div>
       </div>
 
@@ -48,14 +56,14 @@ import { FormsModule } from '@angular/forms';
       <div class="table-container">
         <table>
           <thead>
-            <tr>
-              <th>Código</th>
-              <th>Descripción</th>
-              <th>Departamento</th>
-              <th style="text-align: center;">Stock Actual</th>
-              <th style="text-align: center;">Stock Mínimo</th>
-              <th style="text-align: center;">Acción</th>
-            </tr>
+          <tr>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th>Departamento</th>
+            <th style="text-align: center;">Stock Actual</th>
+            <th style="text-align: center;">Stock Mínimo</th>
+            <th style="text-align: center;">Acción</th>
+          </tr>
           </thead>
           <tbody>
             @if (productosFiltrados().length === 0) {
@@ -68,17 +76,23 @@ import { FormsModule } from '@angular/forms';
             }
             @for (p of productosFiltrados(); track p.id) {
               <tr>
-                <td><span class="badge badge-info">{{ p.codigo_barras }}</span></td>
-                <td><strong>{{ p.nombre }}</strong></td>
+                <td>
+  <span class="badge"
+        style="background: var(--bg-body); color: var(--primary); border: 1px solid var(--primary); font-weight: bold;">
+    {{ p.codigo_barras }}
+  </span>
+                </td>
                 <td style="color: var(--text-muted);">{{ obtenerNombreDepartamento(p.departamento_id) }}</td>
                 <td style="text-align: center;">
-                  <span class="badge" [style.background]="p.stock_actual === 0 ? '#fee2e2' : '#fef3c7'" [style.color]="p.stock_actual === 0 ? '#ef4444' : '#92400e'">
+                  <span class="badge" [style.background]="p.stock_actual === 0 ? '#fee2e2' : '#fef3c7'"
+                        [style.color]="p.stock_actual === 0 ? '#ef4444' : '#92400e'">
                     {{ p.stock_actual }} {{ p.unidad_medida }}
                   </span>
                 </td>
                 <td style="text-align: center; color: var(--text-muted);">{{ p.stock_minimo }}</td>
                 <td style="text-align: center;">
-                  <a [routerLink]="['/pos/inventario/agregar']" class="btn-primary btn-sm" style="text-decoration: none;">
+                  <a [routerLink]="['/pos/inventario/agregar']" class="btn-primary btn-sm"
+                     style="text-decoration: none;">
                     + Reponer
                   </a>
                 </td>
@@ -139,7 +153,7 @@ export class BajosStockComponent {
       csvContent += `${p.codigo_barras};${p.nombre};${depto};${p.stock_actual};${p.stock_minimo};${p.precio_compra}\n`;
     });
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { CortesService } from '../../services/cortes.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
+import {SupabaseService} from "../../../../core/services/supabase.service";
 
 @Component({
   selector: 'app-cierre-caja',
@@ -72,6 +73,7 @@ export class CierreCajaComponent implements OnInit {
   private cortesSvc = inject(CortesService);
   private authSvc = inject(AuthService);
   private notify = inject(NotificationService);
+  private supa = inject(SupabaseService);
 
   resumen = signal({ cantidadTransacciones: 0, totalVentas: 0, efectivoEsperado: 0 });
   efectivoReal: number | null = null;
@@ -84,8 +86,30 @@ export class CierreCajaComponent implements OnInit {
   async cargarResumen() {
     const userId = this.authSvc.usuarioActual()?.id || '';
     try {
-      const data = await this.cortesSvc.obtenerResumenTurno(userId);
-      this.resumen.set(data);
+      //Buscar el turno abierto actual
+      const { data: apertura } = await this.supa.supabase
+        .from('cortes_caja')
+        .select('*')
+        .eq('estado','abierto')
+        .eq('usuario_id', userId)
+        .order('fecha_apertura',{ascending:false})
+        .limit(1)
+        .single();
+      const montoInicial = apertura ? Number(apertura.monto_inicial): 0;
+      const idApertura = apertura ? apertura.id : null;
+
+      //2. Sumar las ventas del turno(Solo efectivo)
+      const ventas = await this.cortesSvc.obtenerResumenTurno(userId)
+      //3. Actualizar el signal con el monto inicial sumado
+      this.resumen.set({
+        cantidadTransacciones: ventas.cantidadTransacciones,
+        totalVentas: ventas.totalVentas,
+        efectivoEsperado: montoInicial + ventas.efectivoEsperado
+      });
+
+      //Guardamos el ID del corte para cerrarlo luego
+      (this as any).idCorteActual = idApertura;
+
     } catch (e: any) {
       this.notify.error(e.message);
     }
@@ -101,21 +125,27 @@ export class CierreCajaComponent implements OnInit {
       return this.notify.error('Debes ingresar el efectivo real contado.');
     }
 
-    if (!confirm('¿Estás seguro de cerrar la caja? El turno actual finalizará.')) return;
+    if (!confirm('¿Estás seguro de cerrar la caja? El turno actual finalizará y se cerrará tu sesión.')) return;
 
     try {
-      await this.cortesSvc.registrarCorte({
-        usuario_id: this.authSvc.usuarioActual()?.id,
-        total_ventas: this.resumen().totalVentas,
-        efectivo_esperado: this.resumen().efectivoEsperado,
-        efectivo_real: this.efectivoReal,
-        diferencia: this.diferencia(),
-        notas: this.notas
-      });
+      const idCorte = (this as any).idCorteActual;
+
+      if (idCorte) {
+        // Actualizamos el corte que estaba abierto
+        await this.supa.supabase.from('cortes_caja').update({
+          fecha_cierre: new Date().toISOString(),
+          total_ventas: this.resumen().totalVentas,
+          efectivo_esperado: this.resumen().efectivoEsperado,
+          efectivo_real: this.efectivoReal,
+          diferencia: this.diferencia(),
+          notas: this.notas,
+          estado: 'cerrado'
+        }).eq('id', idCorte);
+      }
 
       this.notify.success('Caja cerrada exitosamente.');
-      // Redirigir al login o dashboard
-      window.location.href = '/pos';
+      this.authSvc.logout();
+
     } catch (e: any) {
       this.notify.error('Error al guardar el corte: ' + e.message);
     }

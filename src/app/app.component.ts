@@ -12,9 +12,8 @@ import { SupabaseService } from './core/services/supabase.service';
   template: `
     <div style="width: 100%; padding: 12px 24px; max-width: 1400px; margin: 0 auto;">
 
-      <!-- Solo mostramos la cabecera y el menú si el usuario está logueado -->
       @if (auth.usuarioActual()) {
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+        <div class="header-pos" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
           <div>
             <h1>Sistema POS</h1>
             <p style="color: var(--text-muted); margin-bottom: 20px;">
@@ -30,19 +29,17 @@ import { SupabaseService } from './core/services/supabase.service';
           </div>
         </div>
 
-        <!-- Menú de navegación -->
+        <!-- Menú de navegación principal -->
         <nav class="tabs">
-          <a routerLink="/pos" routerLinkActive="active" class="tab" [routerLinkActiveOptions]="{exact: true}">🛒 Punto de Venta</a>
+          <a routerLink="/pos" routerLinkActive="active" class="tab" [routerLinkActiveOptions]="{exact: true}">🏠 Inicio</a>
+          <a routerLink="/pos/venta" routerLinkActive="active" class="tab">🛒 Ir a la Caja</a>
 
           @if (auth.isAdmin()) {
-            <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes</a>
-            <a routerLink="/pos/cierre-caja" routerLinkActive="active" class="tab">🔒 Cierre de Caja</a>
-            <a routerLink="/pos/configuracion" routerLinkActive="active" class="tab">⚙️ Configuración</a>
+            <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes Globales</a>
           }
         </nav>
       }
 
-      <!-- Solo un router-outlet -->
       <router-outlet />
 
       <div class="toasts">
@@ -55,10 +52,35 @@ import { SupabaseService } from './core/services/supabase.service';
     </div>
   `,
   styles: [`
-    .tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
-    .tab { padding: 8px 16px; text-decoration: none; font-weight: 500; font-size: 0.95rem; color: var(--text-muted); border-radius: var(--radius-md); transition: all 0.2s; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .tab {
+      padding: 8px 16px;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      border-radius: var(--radius-md);
+      transition: all 0.2s;
+    }
+
     .tab:hover { background: var(--primary-light); color: var(--primary); }
     .tab.active { background: var(--primary); color: white; }
+
+    @media (max-width: 768px) {
+      .header-pos {
+        flex-direction: column !important;
+        gap: 12px;
+      }
+    }
   `]
 })
 export class AppComponent {
@@ -69,14 +91,12 @@ export class AppComponent {
   isDarkMode = false;
 
   constructor() {
-    // Revisamos si el usuario ya tenía el modo oscuro activado
     const savedTheme = localStorage.getItem('fid_theme');
     if (savedTheme === 'dark') {
       this.isDarkMode = true;
       document.body.classList.add('dark-mode');
     }
 
-    // Revisar sesión cada 1 minuto si hay un usuario logueado
     setInterval(async () => {
       const currentUser = this.auth.usuarioActual();
       if (currentUser && this.supa.supabase) {
@@ -87,7 +107,6 @@ export class AppComponent {
             .eq('id', currentUser.id)
             .single();
 
-          // SOLO cerramos si la consulta fue exitosa (no hay error) y el usuario no existe
           if (!error && !data) {
             this.auth.logout();
             alert('Tu sesión ha sido cerrada por un administrador.');

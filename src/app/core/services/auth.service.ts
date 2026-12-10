@@ -1,107 +1,99 @@
-import {Injectable, inject, signal, computed, NgZone} from '@angular/core';
+import { Injectable, inject, signal, computed, NgZone } from '@angular/core';
 import { StorageService } from './storage.service';
 import { Usuario } from '../models/usuario.model';
 import { Router } from '@angular/router';
+import { SupabaseService } from './supabase.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private storage = inject(StorageService);
   private router = inject(Router);
-
-  private readonly KEY_USERS = 'fid_usuarios';
-  private readonly KEY_SESSION = 'fid_sesion';
-
-  //--- Logica de cierre por Inactividad / Bloqueo----
-  private timeoutId: any;
-  private readonly TIEMPO_INACTIVIDAD_MS = 15 *60 *1000; //15 minutos
+  private supa = inject(SupabaseService);
   private ngZone = inject(NgZone);
 
-  // Usuarios por defecto si la base está vacía
-  private usuariosBase: Usuario[] = [
-    { id: '1', nombre: 'Administrador', usuario: 'admin', password: 'admin123', rol: 'admin' },
-    { id: '2', nombre: 'Vendedor Mostrador', usuario: 'vendedor', password: 'vendedor123', rol: 'vendedor' }
-  ];
+  private readonly KEY_SESSION = 'fid_sesion';
+  private readonly TIEMPO_INACTIVIDAD_MS = 15 * 60 * 1000;
 
-  private _usuarios = signal<Usuario[]>(
-    this.storage.get<Usuario[]>(this.KEY_USERS) ?? this.usuariosBase
-  );
+  private timeoutId: any;
 
+  // Usuario actual (público)
   private _usuarioActual = signal<Usuario | null>(
     this.storage.get<Usuario>(this.KEY_SESSION)
   );
 
-  readonly usuarioActual = this._usuarioActual.asReadonly();
-  readonly isAdmin = computed(() => this._usuarioActual()?.rol === 'admin');
+  public readonly usuarioActual = this._usuarioActual.asReadonly();
+
+  // Computed properties (asegúrate de que devuelvan boolean)
+  public readonly isAdmin = computed<boolean>(() => {
+    const rol = this._usuarioActual()?.rol;
+    return rol === 'admin' || rol === 'superadmin';
+  });
+
+  public readonly isSuperAdmin = computed<boolean>(() => {
+    return this._usuarioActual()?.rol === 'superadmin';
+  });
 
   constructor() {
-    // Guardar usuarios base si es la primera vez
-    if (!this.storage.get(this.KEY_USERS)) {
-      this.storage.set(this.KEY_USERS, this.usuariosBase);
+    // 1. Cargar sesión guardada
+    const savedSession = this.storage.get<Usuario>(this.KEY_SESSION);
+    if (savedSession) {
+      this._usuarioActual.set(savedSession);
     }
+
+    // 2. Validar la sesión contra Supabase
+    setTimeout(async () => {
+      if (this.supa.supabase && this._usuarioActual()) {
+        // Buscamos al usuario en la base de datos
+        const { data, error } = await this.supa.supabase
+          .from('usuarios')
+          .select('*')
+          .eq('id', this._usuarioActual()?.id)
+          .single();
+
+        // Si el usuario ya no existe, o la contraseña cambió (el dato no coincide)
+        if (error || !data || data.password !== this._usuarioActual()?.password) {
+          // Cerramos la sesión por seguridad
+          this.logout();
+          return;
+        }
+
+        // Si todo está bien, actualizamos los datos (por si cambió el rol)
+        this._usuarioActual.set(data);
+        this.storage.set(this.KEY_SESSION, data);
+      }
+    }, 500);
+
     this.iniciarDetectorInactividad();
   }
 
-  private iniciarDetectorInactividad() {
-    //1. Escuchar cuando la pestaña se oculta
-    document.addEventListener('visibilitychange', () => {
-      if(document.hidden){
-        // La página se ocultó. Iniciamos un temporizador de seguridad.
-        // Si el usuario no vuelve en X minutos, cerramos sesión.
-        this.iniciarTemporizadorCierre();
-      }else{
-        // La página volvió a ser visible. Cancelamos el temporizador.
-        this.cancelarTemporizador();
+  // --- LOGIN ASÍNCRONO ---
+  async login(usuario: string, password: string): Promise<boolean> {
+    if (!this.supa.supabase) return false;
+
+    try {
+      console.log('Intentando login con:', { usuario, password });
+
+      const { data, error } = await this.supa.supabase
+        .from('usuarios')
+        .select('*')
+        .eq('usuario', usuario)
+        .eq('password', password)
+        .maybeSingle();
+
+      console.log('Respuesta de Supabase:', { data, error });
+
+      if (error || !data) {
+        return false;
       }
-    });
 
-    // 2. Escuchar la actividad del usuario (mouse, teclado) para reiniciar el temporizador
-    // Solo lo hacemos si la página está visible.
-    ['mousemove', 'keydown', 'click', 'scroll'].forEach(evento => {
-      document.addEventListener(evento, () => {
-        if (!document.hidden && this._usuarioActual()) {
-          this.reiniciarTemporizador();
-        }
-      }, { passive: true });
-    });
-
-  }
-
-  private iniciarTemporizadorCierre(){
-    this.cancelarTemporizador();
-    //Usamos NgZone para asegurar que la direccion funcione bien
-    this.timeoutId = setTimeout(() =>{
-      if(this.usuarioActual()){
-        console.log("Cerrando sesión por inactividad/bloqueo....");
-        this.logout();
-        //opcional: Mostrar un mensaje al usuario al volver
-        alert('Tu sesión ha expirado por seguridad.');
-      }
-    },this.TIEMPO_INACTIVIDAD_MS);
-  }
-
-  private cancelarTemporizador(){
-    if(this.timeoutId){
-      clearTimeout(this.timeoutId);
-      this.timeoutId = null;
-    }
-  }
-
-  private reiniciarTemporizador(){
-    this.cancelarTemporizador();
-    //Solo reiniciamos si el usuario está logueado
-    if(this.usuarioActual()){
-      this.iniciarTemporizadorCierre()
-    }
-  }
-
-  login(usuario: string, password: string): boolean {
-    const user = this._usuarios().find(u => u.usuario === usuario && u.password === password);
-    if (user) {
-      this._usuarioActual.set(user);
-      this.storage.set(this.KEY_SESSION, user);
+      this._usuarioActual.set(data);
+      this.storage.set(this.KEY_SESSION, data);
       return true;
+
+    } catch (e) {
+      console.error('Error en login', e);
+      return false;
     }
-    return false;
   }
 
   logout() {
@@ -111,48 +103,46 @@ export class AuthService {
     this.router.navigate(['/login']);
   }
 
-  obtenerUsuarios(): Usuario[] {
-    return this._usuarios();
-  }
-
-  crearUsuario(usuario: Omit<Usuario, 'id'>): void {
-    // Validar que no se repita el nombre de usuario
-    if (this._usuarios().some(u => u.usuario === usuario.usuario)) {
-      throw new Error('El nombre de usuario ya está en uso');
-    }
-
-    const nuevoUsuario: Usuario = {
-      ...usuario,
-      id: Date.now().toString()
-    };
-
-    this._usuarios.update(list => [...list, nuevoUsuario]);
-    this.storage.set(this.KEY_USERS, this._usuarios());
-  }
-
-  actualizarUsuario(id: string, cambios: Partial<Usuario>): void {
-    this._usuarios.update(list =>
-      list.map(u => u.id === id ? { ...u, ...cambios } : u)
-    );
-    this.storage.set(this.KEY_USERS, this._usuarios());
-
-    // Si el usuario editado es el que está logueado, actualizamos la sesión
-    if (this._usuarioActual()?.id === id) {
-      const actualizado = this._usuarios().find(u => u.id === id);
-      if (actualizado) {
-        this._usuarioActual.set(actualizado);
-        this.storage.set(this.KEY_SESSION, actualizado);
+  // --- Lógica de Inactividad (Se mantiene igual) ---
+  private iniciarDetectorInactividad() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.iniciarTemporizadorCierre();
+      } else {
+        this.cancelarTemporizador();
       }
+    });
+
+    ['mousemove', 'keydown', 'click', 'scroll'].forEach(evento => {
+      document.addEventListener(evento, () => {
+        if (!document.hidden && this._usuarioActual()) {
+          this.reiniciarTemporizador();
+        }
+      }, { passive: true });
+    });
+  }
+
+  private iniciarTemporizadorCierre() {
+    this.cancelarTemporizador();
+    this.timeoutId = setTimeout(() => {
+      if (this.usuarioActual()) {
+        this.logout();
+        alert('Tu sesión ha expirado por seguridad.');
+      }
+    }, this.TIEMPO_INACTIVIDAD_MS);
+  }
+
+  private cancelarTemporizador() {
+    if (this.timeoutId) {
+      clearTimeout(this.timeoutId);
+      this.timeoutId = null;
     }
   }
 
-  eliminarUsuario(id: string): void {
-    // Evitar que el usuario actual se elimine a sí mismo
-    if (this._usuarioActual()?.id === id) {
-      throw new Error('No puedes eliminar tu propio usuario mientras estás en sesión');
+  private reiniciarTemporizador() {
+    this.cancelarTemporizador();
+    if (this.usuarioActual()) {
+      this.iniciarTemporizadorCierre();
     }
-
-    this._usuarios.update(list => list.filter(u => u.id !== id));
-    this.storage.set(this.KEY_USERS, this._usuarios());
   }
 }

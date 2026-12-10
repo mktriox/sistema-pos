@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ConfiguracionPosService } from '../../services/configuracion-pos.service';
-import { AuthService } from '../../../../core/services/auth.service'; // <-- IMPORTANTE
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-dashboard-pos',
@@ -10,66 +10,66 @@ import { AuthService } from '../../../../core/services/auth.service'; // <-- IMP
   imports: [CommonModule, RouterLink],
   template: `
     <div class="card">
-      <!-- Cabecera -->
+      <!-- Cabecera con Botón de Abrir Caja -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
         <div>
-          <h1 style="margin-bottom: 4px;">🛒 Punto de Venta</h1>
+          <h1 style="margin-bottom: 4px;">Panel de Control POS</h1>
           <p style="color: var(--text-muted); font-size: 0.9rem;">
             Bienvenido a {{ configSvc.config()?.nombre_negocio || 'tu negocio' }}
           </p>
         </div>
-        <a routerLink="/pos/venta" class="btn-primary" style="text-decoration: none; padding: 12px 24px; font-size: 1.1rem;">
-          🛍️ Abrir Caja
+        <a routerLink="/pos/venta" class="btn-success" style="text-decoration: none; padding: 14px 28px; font-size: 1.1rem; font-weight: bold; display: flex; align-items: center; gap: 8px;">
+          🛍️ Abrir Caja Registradora
         </a>
       </div>
 
-      <div class="grid-2">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 20px;">
 
-        <!-- Inventario Resumen (Visible para Admin y Vendedor por si necesitan ver productos, pero si quieres ocultarlo a vendedor, envuélvelo en @if(auth.isAdmin())) -->
-        <div class="card" style="margin-bottom: 0; padding: 24px; display: flex; flex-direction: column;">
-          <h3 style="color: var(--primary); margin-bottom: 8px;">📦 Inventario</h3>
-          <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">Gestiona tus productos y existencias.</p>
+        <!-- TARJETA 1: Gestión de Productos e Inventario -->
+        <div class="card" style="margin-bottom: 0; padding: 24px; display: flex; flex-direction: column; border-top: 4px solid var(--primary);">
+          <h3 style="color: var(--primary); margin-bottom: 8px;">📦 Inventario y Productos</h3>
+          <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">Administra el catálogo y las existencias de tu tienda.</p>
 
-          <div style="display: flex; gap: 12px; margin-top: auto;">
-            <!-- Ver productos solo para Admin (si el vendedor no debe ver el catálogo de gestión) -->
-            @if (auth.isAdmin()) {
-              <a routerLink="/pos/productos" class="btn-primary" style="text-decoration: none; flex: 1; text-align: center; display: flex; align-items: center; justify-content: center;">
-                Ver Productos
+          @if (auth.isAdmin() || auth.isSuperAdmin()) {
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: auto;">
+              <a routerLink="/pos/productos" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center;">
+                Ver Catálogo de Productos
               </a>
-              <a routerLink="/pos/inventario" class="btn-success" style="text-decoration: none; flex: 1; text-align: center; display: flex; align-items: center; justify-content: center;">
-                + Ingresar Stock
+              <a routerLink="/pos/departamentos" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--primary); color: var(--primary);">
+                Gestionar Departamentos
               </a>
-            } @else {
-               <p style="font-size: 0.9rem; color: var(--text-muted); width: 100%; text-align: center; margin: 0;">Usa el botón "Abrir Caja" para comenzar a vender.</p>
-            }
-          </div>
+              <a routerLink="/pos/inventario" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--primary); color: var(--primary);">
+                Módulo de Inventario (Stock)
+              </a>
+            </div>
+          } @else {
+            <p style="font-size: 0.9rem; color: var(--text-muted); width: 100%; text-align: center; margin: 20px 0;">Usa el botón "Abrir Caja" para comenzar a vender.</p>
+          }
         </div>
 
-        <!-- Administración (SOLO ADMIN) -->
-        @if (auth.isAdmin()) {
-          <div class="card" style="margin-bottom: 0; padding: 24px; display: flex; flex-direction: column;">
-            <h3 style="color: var(--primary); margin-bottom: 8px;">⚙️ Administración</h3>
-            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">Configura departamentos y revisa tus reportes.</p>
+        <!-- TARJETA 2: Reportes y Operaciones (Admin o SuperAdmin) -->
+        @if (auth.isAdmin() || auth.isSuperAdmin()) {
+          <div class="card" style="margin-bottom: 0; padding: 24px; display: flex; flex-direction: column; border-top: 4px solid var(--success);">
+            <h3 style="color: var(--success); margin-bottom: 8px;">📊 Operaciones y Reportes</h3>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">Revisa las ventas y administra el flujo de caja.</p>
 
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: auto;">
-              <a routerLink="/pos/configuracion" class="btn-primary" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px;">
-                ⚙️ Configuración
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: auto;">
+              <a routerLink="/pos/ventas-reporte" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: var(--success);">
+                Reporte de Ventas
+              </a>
+              <a routerLink="/pos/cierre-caja" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--warning); color: var(--warning);">
+                Realizar Cierre de Caja
               </a>
 
-              <a routerLink="/pos/departamentos" class="btn-primary" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: transparent; border: 1px solid var(--primary);">
-                🗂️ Departamentos
-              </a>
+              <!-- Botón de Sucursales (Solo SuperAdmin) -->
+              @if (auth.isSuperAdmin()) {
+                <a routerLink="/pos/sucursales" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--primary); color: var(--primary);">
+                  🏪 Gestión de Sucursales
+                </a>
+              }
 
-              <a routerLink="/pos/ventas-reporte" class="btn-primary" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; grid-column: span 2; background: var(--success);">
-                📊 Reporte de Ventas
-              </a>
-
-              <a routerLink="/pos/sucursales" class="btn-primary" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; background: transparent; border: 1px solid var(--primary); grid-column: span 2;">
-                🏪 Gestión de Sucursales
-              </a>
-
-              <a routerLink="/pos/cierre-caja" class="btn-danger" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; grid-column: span 2; background: #fee2e2; color: #ef4444; border: 1px solid #fecaca;">
-                🔒 Cerrar Caja
+              <a routerLink="/pos/configuracion" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--border); color: var(--text-main);">
+                ⚙️ Configuración del Sistema
               </a>
             </div>
           </div>
@@ -81,5 +81,5 @@ import { AuthService } from '../../../../core/services/auth.service'; // <-- IMP
 })
 export class DashboardPosComponent {
   public configSvc = inject(ConfiguracionPosService);
-  public auth = inject(AuthService); // <-- INYECTAR EL SERVICIO
+  public auth = inject(AuthService);
 }
