@@ -1,14 +1,15 @@
 import { AfterViewInit, Component, ElementRef, HostListener, inject, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import {Router, RouterLink} from '@angular/router'; // <-- IMPORTANTE: Necesario para el botón "Cerrar Turno"
+import { Router, RouterLink } from '@angular/router';
 import { ProductosService, Producto } from '../../services/productos.service';
 import { DepartamentosService } from '../../services/departamentos.service';
 import { NotificationService } from '../../../../core/services/notification.service';
 import { VentasService } from "../../services/ventas.service";
 import { AuthService } from "../../../../core/services/auth.service";
 import { ConfiguracionPosService } from '../../services/configuracion-pos.service';
-import {SupabaseService} from "../../../../core/services/supabase.service";
+import { SupabaseService } from "../../../../core/services/supabase.service";
+import { SucursalesService } from "../../services/sucursales.service";
 
 interface ItemVenta {
   producto: Producto;
@@ -19,25 +20,22 @@ interface ItemVenta {
 @Component({
   selector: 'app-punto-venta',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink], // <-- Añadido RouterLink
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <!-- Barra superior de la caja (AHORA BIEN POSICIONADA) -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+    <!-- Barra superior -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; width: 100%;">
       <h2 style="margin: 0; font-size: 1.2rem;">Caja Registradora</h2>
-      <div style="display: flex; gap: 12px;">
-        <a routerLink="/pos/cierre-caja" class="btn-primary btn-sm" style="text-decoration: none; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;">
-          🔒 Cerrar Turno
-        </a>
-      </div>
+      <a routerLink="/pos/cierre-caja" class="btn-primary btn-sm"
+         style="text-decoration: none; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; padding: 8px 16px; border-radius: 6px;">
+        🔒 Cerrar Turno
+      </a>
     </div>
 
-    <!-- Contenedor Principal del Grid (SOLO UNO) -->
+    <!-- Contenedor Principal -->
     <div class="pos-container">
 
-      <!-- PANEL IZQUIERDO: Tabla de Venta -->
-      <div class="card panel-catalogo" style="display: flex; flex-direction: column; margin-bottom: 0; padding: 20px; overflow: hidden;">
-
-        <!-- Buscador -->
+      <!-- PANEL IZQUIERDO -->
+      <div class="card panel-catalogo" style="display: flex; flex-direction: column; margin-bottom: 0; ">
         <div class="pos-buscador" style="display: flex; gap: 12px; margin-bottom: 20px; background: var(--bg-body); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
           <label style="font-weight: bold; color: var(--primary); margin: 0; display: flex; align-items: center;">Código:</label>
           <input
@@ -47,9 +45,20 @@ interface ItemVenta {
             style="flex: 1; font-size: 1.1rem; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"
             (keyup.enter)="procesarEntrada(inputBusqueda.value); inputBusqueda.value = ''">
           <button class="btn-success" style="padding: 8px 16px;" (click)="procesarEntrada(inputBusqueda.value); inputBusqueda.value = ''">✓ Agregar</button>
+          <button class="btn-primary" style="padding: 8px 16px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;" (click)="abrirVentaLibre()">➕ Venta Libre</button>
         </div>
 
-        <!-- Tabla de productos -->
+        <div style="background: var(--bg-body); padding: 12px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+          <span style="font-size: 0.9rem; color: var(--text-muted);">Sucursal Activa:</span>
+          <strong style="color: var(--primary);">
+            @if (sucursalActiva()) {
+              🏪 {{ obtenerNombreSucursal() }}
+            } @else {
+              ⚠️ No asignada
+            }
+          </strong>
+        </div>
+
         <div class="table-container" style="flex: 1; overflow-y: auto;">
           <table>
             <thead style="position: sticky; top: 0; z-index: 10;">
@@ -64,17 +73,13 @@ interface ItemVenta {
             <tbody>
               @if (itemsVenta().length === 0) {
                 <tr>
-                  <td colspan="5" style="text-align: center; padding: 60px; color: var(--text-muted); font-size: 1.1rem;">
-                    <span style="font-size: 3rem; display: block; margin-bottom: 12px; opacity: 0.3;">🛒</span>
+                  <td colspan="5" style="text-align: center; padding: 60px; color: var(--text-muted);">
                     Esperando primer escaneo...
                   </td>
                 </tr>
               }
               @for (item of itemsVenta(); track item.producto.id) {
-                <tr
-                  [style.background]="ultimoProductoId() === item.producto.id ? 'var(--primary-light)' : 'transparent'"
-                  (click)="ultimoProductoId.set(item.producto.id!)"
-                  style="cursor: pointer;">
+                <tr>
                   <td>{{ item.producto.codigo_barras }}</td>
                   <td><strong>{{ item.producto.nombre }}</strong></td>
                   <td>$ {{ item.producto.precio_venta | number:'1.0-0' }}</td>
@@ -89,38 +94,24 @@ interface ItemVenta {
             </tbody>
           </table>
         </div>
-
-        <!-- Botonera Departamentos -->
-        <div style="display: flex; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
-          @for (d of departamentos.departamentos(); track d.id) {
-            <button class="btn-sm" style="background: var(--bg-hover); color: var(--text-main); border: 1px solid var(--border);" (click)="filtroDepartamento.set(d.id!); mostrarCatalogo.set(true)">
-              {{ d.nombre }}
-            </button>
-          }
-          <button class="btn-sm" style="background: var(--bg-hover); color: var(--text-main); border: 1px solid var(--border);" (click)="filtroDepartamento.set(''); mostrarCatalogo.set(true)">
-            Ver Catálogo
-          </button>
-        </div>
       </div>
 
-      <!-- PANEL DERECHO: Ticket y Cobro -->
-      <div class="card panel-ticket"
-           style="display: flex; flex-direction: column; margin-bottom: 0; padding: 20px; border-left: 4px solid var(--primary);">
+      <!-- PANEL DERECHO -->
+      <div class="card panel-ticket" style="display: flex; flex-direction: column; margin-bottom: 0; border-left: 4px solid var(--primary);">
         <h2 style="text-align: center; margin-bottom: 16px; font-size: 1.2rem;">🛒 Ticket Actual</h2>
 
-        <!-- Selector de Método de Pago -->
         <div style="display: flex; gap: 8px; margin-bottom: 16px;">
           <button class="btn-sm"
                   [style.background]="metodoPago() === 'Efectivo' ? 'var(--primary)' : 'var(--bg-body)'"
                   [style.color]="metodoPago() === 'Efectivo' ? 'white' : 'var(--text-main)'"
-                  style="flex: 1; border: 1px solid var(--border);"
+                  style="flex: 1; border: 1px solid var(--border); padding: 8px 4px;"
                   (click)="metodoPago.set('Efectivo')">
             💵 Efectivo
           </button>
           <button class="btn-sm"
                   [style.background]="metodoPago() === 'Tarjeta' ? 'var(--primary)' : 'var(--bg-body)'"
                   [style.color]="metodoPago() === 'Tarjeta' ? 'white' : 'var(--text-main)'"
-                  style="flex: 1; border: 1px solid var(--border);"
+                  style="flex: 1; border: 1px solid var(--border); padding: 8px 4px;"
                   (click)="metodoPago.set('Tarjeta')">
             💳 Tarjeta
           </button>
@@ -133,18 +124,16 @@ interface ItemVenta {
             </div>
           }
           @for (item of itemsVenta(); track item.producto.id) {
-            <div
-              [style.background]="ultimoProductoId() === item.producto.id ? 'var(--bg-hover)' : 'transparent'"
-              [style.border-left]="ultimoProductoId() === item.producto.id ? '3px solid var(--primary)' : '3px solid transparent'"
-              style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px dashed var(--border); transition: all 0.2s; cursor: pointer;"
-              (click)="ultimoProductoId.set(item.producto.id!)">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px dashed var(--border);">
               <div style="flex: 1;">
                 <div style="font-weight: 600; font-size: 0.9rem;">{{ item.producto.nombre }}</div>
-                <div style="font-size: 0.8rem; color: var(--text-muted);">$ {{ item.producto.precio_venta | number:'1.0-0' }} x {{ item.cantidad }}</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted);">
+                  $ {{ item.producto.precio_venta | number:'1.0-0' }} x {{ item.cantidad }}
+                </div>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <strong style="min-width: 60px; text-align: right;">$ {{ item.subtotal | number:'1.0-0' }}</strong>
-                <button class="btn-sm" style="padding: 2px 6px; background: #fee2e2; color: #ef4444;" (click)="quitarItem(item.producto.id!); $event.stopPropagation()">×</button>
+                <button class="btn-sm" style="padding: 2px 6px; background: #fee2e2; color: #ef4444;" (click)="quitarItem(item.producto.id!)">×</button>
               </div>
             </div>
           }
@@ -165,15 +154,24 @@ interface ItemVenta {
           </div>
         </div>
 
-        <!-- Campo de Fidelización -->
         <div style="margin-top: 16px; padding: 12px; background: var(--bg-body); border-radius: 8px; border: 1px dashed var(--border);">
           <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px; display: block;">Código Fidelización (Opcional)</label>
           <input
             type="text"
             [(ngModel)]="codigoFidelizacion"
+            (keyup.enter)="verificarDescuentos()"
+            (blur)="verificarDescuentos()"
             placeholder="Ej: CLI-0001"
             style="width: 100%; padding: 8px; font-size: 0.9rem; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
         </div>
+
+        @if (cuponDisponible()) {
+          <div style="margin-top: 12px; padding: 12px; background: var(--warning-light); border-radius: 8px; border: 1px solid var(--warning);">
+            <p style="margin: 0 0 8px 0; font-size: 0.85rem; font-weight: bold; color: #92400e;">
+              🎟️ Descuento del {{ cuponDisponible().porcentaje }}% aplicado
+            </p>
+          </div>
+        }
 
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 16px;">
           <button class="btn-success" style="padding: 16px; font-size: 1.2rem; font-weight: bold;" (click)="cobrar()" [disabled]="itemsVenta().length === 0">
@@ -182,10 +180,47 @@ interface ItemVenta {
           <button class="btn-danger" style="padding: 10px; background: transparent; border: 1px solid var(--danger); color: var(--danger);" (click)="cancelarVenta()" [disabled]="itemsVenta().length === 0">
             Cancelar Venta
           </button>
+          <button class="btn-primary" style="padding: 8px; background: transparent; border: 1px solid var(--border); color: var(--text-muted);" (click)="reimprimirUltimoTicket()" [disabled]="!ultimaVenta">
+            🖨️ Reimprimir Último Ticket
+          </button>
+        </div>
+        <!-- Cupón de Fidelización -->
+        @if (cuponDisponible()) {
+          <div style="margin-top: 12px; padding: 12px; background: var(--warning-light); border-radius: 8px; border: 1px solid var(--warning);">
+            <p style="margin: 0 0 8px 0; font-size: 0.85rem; font-weight: bold; color: #92400e;">
+              🎟️ Descuento del {{ cuponDisponible().porcentaje }}% disponible
+            </p>
+            <button class="btn-sm"
+                    [style.background]="descuentoAplicado() ? 'var(--success)' : 'var(--warning)'"
+                    style="width: 100%; color: white;"
+                    (click)="aplicarDescuento()">
+              {{ descuentoAplicado() ? '✅ Descuento Aplicado' : 'Aplicar Descuento' }}
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- MODAL VENTA LIBRE -->
+    @if (modalVentaLibre()) {
+      <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 9999; backdrop-filter: blur(4px);">
+        <div class="card" style="width: 90%; max-width: 400px; margin: 0;">
+          <h2 style="margin-bottom: 20px;">➕ Venta a Granel / Libre</h2>
+          <div class="form-group">
+            <label>Descripción (Opcional)</label>
+            <input type="text" [(ngModel)]="descripcionLibre" placeholder="Ej: Hielo a granel, Queso, etc.">
+          </div>
+          <div class="form-group">
+            <label>Monto a Cobrar</label>
+            <input type="number" [(ngModel)]="montoLibre" placeholder="0" style="font-size: 1.5rem; padding: 12px; font-weight: bold; color: var(--success);">
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button class="btn-success" style="flex: 1;" (click)="agregarVentaLibre()">Agregar al Ticket</button>
+            <button class="btn-danger" style="flex: 1; background: #f1f5f9; color: #475569;" (click)="modalVentaLibre.set(false)">Cancelar</button>
+          </div>
         </div>
       </div>
-
-    </div>
+    }
   `,
   styleUrls: ['./punto-venta.component.css']
 })
@@ -198,6 +233,7 @@ export class PuntoVentaComponent implements AfterViewInit {
   public configuracionSvc = inject(ConfiguracionPosService);
   private router = inject(Router);
   private supa = inject(SupabaseService);
+  public sucursalesSvc = inject(SucursalesService);
 
   @ViewChild('inputBusqueda') inputBusqueda!: ElementRef<HTMLInputElement>;
 
@@ -209,50 +245,63 @@ export class PuntoVentaComponent implements AfterViewInit {
   iva = signal(0);
   total = signal(0);
   codigoFidelizacion = '';
-  metodoPago = signal<string>('Efectivo'); // Corregido el typo
+  metodoPago = signal<string>('Efectivo');
+  sucursalActiva = signal<string | null>(null);
+  modalVentaLibre = signal<boolean>(false);
+  montoLibre: number | null = null;
+  descripcionLibre = '';
+  ultimaVenta: any = null;
+  ultimosDetalles: any[] = [];
+  descuentoFidelizacion = signal<number>(0);
+  descuentoAplicado = signal<boolean>(false);
+  cuponDisponible = signal<any>(null);
+
 
   async ngAfterViewInit() {
     setTimeout(() => this.inputBusqueda.nativeElement.focus(), 100);
-
-    //Verificar si hay caja abierta antes de permitir vender
-    if (this.supa.supabase){
+    const user = this.authSvc.usuarioActual();
+    if (user) {
+      if (user.sucursal_id) {
+        this.sucursalActiva.set(user.sucursal_id);
+      } else if (user.negocio_id) {
+        const { data } = await this.supa.supabase
+          .from('sucursales')
+          .select('id')
+          .eq('negocio_id', user.negocio_id)
+          .limit(1)
+          .maybeSingle();
+        if (data) {
+          this.sucursalActiva.set(data.id);
+        }
+      }
+    }
+    if (this.supa.supabase) {
       const { data } = await this.supa.supabase
         .from('cortes_caja')
         .select('id')
         .eq('usuario_id', this.authSvc.usuarioActual()?.id)
-        .eq('estado','abierto')
+        .eq('estado', 'abierto')
         .single();
-      if(!data){
+      if (!data) {
         this.notify.warning('Debes abrir la caja antes de vender.');
         this.router.navigate(['/pos/apertura']);
       }
     }
   }
 
-  obtenerProductosFiltrados(): Producto[] {
-    const filtro = this.filtroDepartamento();
-    const productos = this.productosSvc.productos().filter(p => p.activo);
-    if (!filtro) return productos;
-    return productos.filter(p => p.departamento_id === filtro);
-  }
-
   procesarEntrada(valor: string) {
     const valorLimpio = valor.trim();
     if (!valorLimpio) return;
-
     this.mostrarCatalogo.set(true);
-
     let producto = this.productosSvc.productos().find(p => p.codigo_barras === valorLimpio);
     if (!producto) {
       producto = this.productosSvc.productos().find(p => p.nombre.toLowerCase().includes(valorLimpio.toLowerCase()));
     }
-
     if (producto) {
       this.agregarAlCarrito(producto);
     } else {
       this.notify.error(`Producto no encontrado: ${valorLimpio}`);
     }
-
     setTimeout(() => this.inputBusqueda.nativeElement.focus(), 50);
   }
 
@@ -261,10 +310,8 @@ export class PuntoVentaComponent implements AfterViewInit {
       this.notify.error(`No hay stock disponible de ${producto.nombre}`);
       return;
     }
-
     const items = this.itemsVenta();
     const existente = items.find(i => i.producto.id === producto.id);
-
     if (existente) {
       if (existente.cantidad >= producto.stock_actual) {
         this.notify.warning(`Solo quedan ${producto.stock_actual} unidades de ${producto.nombre}`);
@@ -274,13 +321,8 @@ export class PuntoVentaComponent implements AfterViewInit {
       existente.subtotal = existente.cantidad * existente.producto.precio_venta;
       this.itemsVenta.set([...items]);
     } else {
-      this.itemsVenta.set([...items, {
-        producto,
-        cantidad: 1,
-        subtotal: producto.precio_venta
-      }]);
+      this.itemsVenta.set([...items, { producto, cantidad: 1, subtotal: producto.precio_venta }]);
     }
-
     this.ultimoProductoId.set(producto.id!);
     this.calcularTotales();
     this.inputBusqueda.nativeElement.focus();
@@ -296,17 +338,26 @@ export class PuntoVentaComponent implements AfterViewInit {
 
   calcularTotales() {
     const totalConIva = this.itemsVenta().reduce((acc, item) => acc + item.subtotal, 0);
-    const subtotalSinIva = Math.round(totalConIva / 1.19);
-    const ivaCalculado = totalConIva - subtotalSinIva;
+
+    let totalConDescuento = totalConIva;
+    if (this.descuentoAplicado() && this.cuponDisponible()) {
+      const porcentaje = this.cuponDisponible().porcentaje;
+      totalConDescuento = totalConIva * (1 - porcentaje / 100);
+    }
+
+    const subtotalSinIva = Math.round(totalConDescuento / 1.19);
+    const ivaCalculado = totalConDescuento - subtotalSinIva;
 
     this.subtotal.set(subtotalSinIva);
     this.iva.set(ivaCalculado);
-    this.total.set(totalConIva);
+    this.total.set(Math.round(totalConDescuento));
   }
 
   async cobrar() {
     if (this.itemsVenta().length === 0) return;
-
+    if (!this.sucursalActiva()) {
+      return this.notify.error('No se ha asignado una sucursal a este usuario.');
+    }
     try {
       const venta = {
         folio: '',
@@ -314,46 +365,45 @@ export class PuntoVentaComponent implements AfterViewInit {
         iva: this.iva(),
         total: this.total(),
         usuario_id: this.authSvc.usuarioActual()?.id,
-        metodo_pago: this.metodoPago()
+        metodo_pago: this.metodoPago(),
+        sucursal_id: this.sucursalActiva()
       };
-
-      const detalles = this.itemsVenta().map(item => ({
-        producto_id: item.producto.id,
-        cantidad: item.cantidad,
-        precio_unitario: item.producto.precio_venta,
-        subtotal: item.subtotal
-      }));
-
+      const detalles = this.itemsVenta()
+        .filter(item => item.producto.id && !item.producto.id.startsWith('granel-'))
+        .map(item => ({
+          producto_id: item.producto.id,
+          cantidad: item.cantidad,
+          precio_unitario: item.producto.precio_venta,
+          subtotal: item.subtotal
+        }));
       const ventaGuardada = await this.ventasSvc.registrarVenta(venta, detalles);
-
       for (const item of this.itemsVenta()) {
-        await this.productosSvc.descontarStock(
-          item.producto.id!,
-          item.cantidad,
-          'Venta en caja',
-          this.authSvc.usuarioActual()?.id
-        );
+        if (item.producto.id && !item.producto.id.startsWith('granel-')) {
+          await this.productosSvc.descontarStock(
+            item.producto.id!,
+            item.cantidad,
+            'Venta en caja',
+            this.authSvc.usuarioActual()?.id
+          );
+        }
       }
-
-      // INTEGRACIÓN CON FIDELIZACIÓN
       if (this.codigoFidelizacion.trim() !== '') {
         await this.enviarAFidelizacion(this.codigoFidelizacion.trim(), this.total(), ventaGuardada.folio);
       }
-
+      this.ultimaVenta = ventaGuardada;
+      this.ultimosDetalles = this.itemsVenta();
       this.imprimirTicket(ventaGuardada, this.itemsVenta());
-
       this.notify.success(`Venta cobrada y stock actualizado.`);
-
       this.itemsVenta.set([]);
       this.ultimoProductoId.set(null);
       this.calcularTotales();
       this.mostrarCatalogo.set(false);
-      this.codigoFidelizacion = ''; // Limpiar campo
-      this.metodoPago.set('Efectivo'); // Volver al método por defecto
+      this.codigoFidelizacion = '';
+      this.metodoPago.set('Efectivo');
       this.inputBusqueda.nativeElement.value = '';
-
+      this.cuponDisponible.set(null);
+      this.descuentoAplicado.set(false);
       setTimeout(() => this.inputBusqueda.nativeElement.focus(), 100);
-
     } catch (error: any) {
       this.notify.error('Error al procesar la venta: ' + error.message);
     }
@@ -362,21 +412,12 @@ export class PuntoVentaComponent implements AfterViewInit {
   async enviarAFidelizacion(codigoCliente: string, montoTotal: number, folioVenta: string) {
     const urlFidelizacion = 'https://gwjfknklnktzdwhyflsa.supabase.co/functions/v1/recibir-venta-pos';
     const keyFidelizacion = 'sb_publishable_-kmkxvwiihW8fGVWZ3Fmwg_Dgl7s4Bs';
-
     try {
       const response = await fetch(urlFidelizacion, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': keyFidelizacion
-        },
-        body: JSON.stringify({
-          codigoCliente: codigoCliente,
-          montoTotal: montoTotal,
-          folioVenta: folioVenta
-        })
+        headers: { 'Content-Type': 'application/json', 'apikey': keyFidelizacion },
+        body: JSON.stringify({ codigoCliente, montoTotal, folioVenta })
       });
-
       if (response.ok) {
         this.notify.success('Compra sumada al sistema de fidelización');
       } else {
@@ -404,10 +445,8 @@ export class PuntoVentaComponent implements AfterViewInit {
   manejarTeclado(event: KeyboardEvent) {
     const idUltimo = this.ultimoProductoId();
     if (!idUltimo) return;
-
     const item = this.itemsVenta().find(i => i.producto.id === idUltimo);
     if (!item) return;
-
     if (event.key === '+' || event.key === 'Add') {
       event.preventDefault();
       if (item.cantidad >= item.producto.stock_actual) {
@@ -419,7 +458,6 @@ export class PuntoVentaComponent implements AfterViewInit {
       this.itemsVenta.set([...this.itemsVenta()]);
       this.calcularTotales();
     }
-
     if (event.key === '-' || event.key === 'Subtract') {
       event.preventDefault();
       if (item.cantidad > 1) {
@@ -431,7 +469,6 @@ export class PuntoVentaComponent implements AfterViewInit {
         this.quitarItem(idUltimo);
       }
     }
-
     if (event.key === 'Delete' || event.key === 'Del') {
       event.preventDefault();
       this.quitarItem(idUltimo);
@@ -453,7 +490,7 @@ export class PuntoVentaComponent implements AfterViewInit {
     const config = this.configuracionSvc.config();
     const usuario = this.authSvc.usuarioActual()?.nombre || 'Cajero';
     const fecha = new Date().toLocaleString();
-
+    const sucursal = this.obtenerNombreSucursal();
     let filasHtml = '';
     detalles.forEach(d => {
       filasHtml += `
@@ -464,7 +501,6 @@ export class PuntoVentaComponent implements AfterViewInit {
         </tr>
       `;
     });
-
     const ticketHtml = `
       <!DOCTYPE html>
       <html>
@@ -484,6 +520,7 @@ export class PuntoVentaComponent implements AfterViewInit {
       <body>
         <div class="text-center bold" style="font-size: 16px;">${config?.nombre_negocio || 'MI NEGOCIO'}</div>
         <div class="text-center">${config?.ticket_titulo || 'TICKET DE VENTA'}</div>
+        <div class="text-center" style="font-size: 10px;">Sucursal: ${sucursal}</div>
         <div class="text-center">${fecha}</div>
         <div class="text-center">Atendido por: ${usuario}</div>
         <div class="line"></div>
@@ -504,14 +541,12 @@ export class PuntoVentaComponent implements AfterViewInit {
       </body>
       </html>
     `;
-
     const iframe = document.createElement('iframe');
     iframe.style.position = 'absolute';
     iframe.style.width = '0px';
     iframe.style.height = '0px';
     iframe.style.border = 'none';
     document.body.appendChild(iframe);
-
     const doc = iframe.contentWindow?.document;
     if (doc) {
       doc.open();
@@ -526,4 +561,87 @@ export class PuntoVentaComponent implements AfterViewInit {
       };
     }
   }
+
+  obtenerNombreSucursal(): string {
+    const idSucursal = this.sucursalActiva();
+    if (!idSucursal) return 'No asignada';
+    const sucursal = this.sucursalesSvc.sucursales().find(s => s.id === idSucursal);
+    return sucursal ? sucursal.nombre : idSucursal;
+  }
+
+  abrirVentaLibre() {
+    this.descripcionLibre = '';
+    this.montoLibre = null;
+    this.modalVentaLibre.set(true);
+  }
+
+  agregarVentaLibre() {
+    if (!this.montoLibre || this.montoLibre <= 0) {
+      return this.notify.error('Ingresa un monto válido');
+    }
+    const descripcion = this.descripcionLibre.trim() || 'Venta a Granel';
+    const productoGenerico: Producto = {
+      id: 'granel-' + Date.now(),
+      codigo_barras: 'GRANEL',
+      nombre: descripcion,
+      precio_venta: this.montoLibre,
+      stock_actual: 9999,
+      unidad_medida: 'PZA',
+      precio_compra: 0,
+      stock_minimo: 0,
+      impuesto_porcentaje: 0,
+      es_granel: true,
+      activo: true
+    };
+    const nuevoItem: ItemVenta = {
+      producto: productoGenerico,
+      cantidad: 1,
+      subtotal: this.montoLibre
+    };
+    this.itemsVenta.update(list => [...list, nuevoItem]);
+    this.ultimoProductoId.set(nuevoItem.producto.id!);
+    this.calcularTotales();
+    this.modalVentaLibre.set(false);
+  }
+
+  reimprimirUltimoTicket() {
+    if (!this.ultimaVenta) {
+      return this.notify.warning('No hay un ticket reciente para reimprimir');
+    }
+    this.imprimirTicket(this.ultimaVenta, this.ultimosDetalles);
+    this.notify.info('Reimprimiendo último ticket...');
+  }
+
+  async verificarDescuentos(): Promise<void> {
+    const codigo = this.codigoFidelizacion.trim();
+    if (!codigo) return;
+
+    try {
+      const response = await fetch('https://gwjfknklnktzdwhyflsa.supabase.co/functions/v1/obtener-descuentos-cliente', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': 'sb_publishable_-kmkxvwiihW8fGVWZ3Fmwg_Dgl7s4Bs'
+        },
+        body: JSON.stringify({ codigoCliente: codigo })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.descuentos && data.descuentos.length > 0) {
+          const mejorDescuento = data.descuentos[0];
+          this.cuponDisponible.set(mejorDescuento);
+          this.notify.info(`🎟️ Cliente ${data.cliente.nombre} tiene un descuento del ${mejorDescuento.porcentaje}% disponible.`);
+        }
+      }
+    } catch (e) {
+      console.error('Error consultando fidelización', e);
+    }
+  }
+
+  aplicarDescuento() {
+    this.descuentoAplicado.set(!this.descuentoAplicado());
+    this.calcularTotales();
+  }
+
 }

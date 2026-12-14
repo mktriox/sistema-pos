@@ -10,7 +10,7 @@ import { SupabaseService } from './core/services/supabase.service';
   standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, CommonModule],
   template: `
-    <div style="width: 100%; padding: 12px 24px; max-width: 1400px; margin: 0 auto;">
+    <div style="width: 100%; min-height: 100vh; padding: 12px 24px 0 24px; max-width: 1400px; margin: 0 auto;">
 
       @if (auth.usuarioActual()) {
         <div class="header-pos" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">

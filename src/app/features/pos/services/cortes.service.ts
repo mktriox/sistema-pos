@@ -7,24 +7,35 @@ export class CortesService {
 
   // 1. Obtener el resumen del turno actual (antes de cerrar)
   async obtenerResumenTurno(usuarioId: string) {
-    // Buscamos las ventas de hoy
     const hoy = new Date().toISOString().split('T')[0];
     const inicioDia = `${hoy}T00:00:00`;
 
+    // 1. Obtener las ventas del día (con monto_devuelto)
     const { data: ventas, error } = await this.supa.supabase
       .from('ventas')
-      .select('total, metodo_pago')
+      .select('total, metodo_pago, monto_devuelto')
       .gte('fecha', inicioDia)
       .eq('usuario_id', usuarioId);
 
     if (error) throw new Error(error.message);
 
-    // Calculamos los totales
-    const totalVentas = ventas.reduce((acc, v) => acc + Number(v.total), 0);
-    const ventasEfectivo = ventas.filter(v => v.metodo_pago === 'Efectivo').reduce((acc, v) => acc + Number(v.total), 0);
+    // 2. Calcular totales netos (restando devoluciones)
+    let totalVentas = 0;
+    let ventasEfectivo = 0;
+
+    (ventas || []).forEach(v => {
+      const total = Number(v.total);
+      const devuelto = Number(v.monto_devuelto || 0);
+      const neto = total - devuelto;
+
+      totalVentas += neto;
+      if (v.metodo_pago === 'Efectivo') {
+        ventasEfectivo += neto;
+      }
+    });
 
     return {
-      cantidadTransacciones: ventas.length,
+      cantidadTransacciones: ventas?.length || 0,
       totalVentas: totalVentas,
       efectivoEsperado: ventasEfectivo
     };

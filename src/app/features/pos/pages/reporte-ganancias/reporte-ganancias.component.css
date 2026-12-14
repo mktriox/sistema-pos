@@ -1,0 +1,42 @@
+/* Contenedor principal de la caja */
+.pos-container {
+  display: grid;
+  grid-template-columns: 2.2fr 1fr;
+  gap: 16px;
+  height: calc(100vh - 160px); /* Ajustado para que no desborde */
+  margin-top: 10px;
+  overflow: hidden; /* Evita que aparezcan barras de scroll en el contenedor principal */
+}
+
+/* Tablet en horizontal o Notebooks pequeños */
+@media (max-width: 1024px) {
+  .pos-container {
+    grid-template-columns: 1.5fr 1fr;
+    height: calc(100vh - 140px);
+  }
+}
+
+/* Tablets en vertical o celulares */
+@media (max-width: 768px) {
+  .pos-container {
+    grid-template-columns: 1fr;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: visible; /* En móviles permitimos scroll normal */
+  }
+  .panel-ticket {
+    order: -1;
+    height: 400px;
+    margin-bottom: 16px;
+  }
+  .panel-catalogo {
+    height: 500px;
+  }
+  .pos-buscador {
+    flex-direction: column;
+  }
+  .pos-buscador input {
+    width: 100%;
+  }
+}

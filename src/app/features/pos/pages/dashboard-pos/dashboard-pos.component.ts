@@ -9,7 +9,7 @@ import { AuthService } from '../../../../core/services/auth.service';
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-    <div class="card">
+    <div style="padding-bottom: 40px;">
       <!-- Cabecera con Botón de Abrir Caja -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
         <div>
@@ -41,13 +41,16 @@ import { AuthService } from '../../../../core/services/auth.service';
               <a routerLink="/pos/inventario" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--primary); color: var(--primary);">
                 Módulo de Inventario (Stock)
               </a>
+              <a routerLink="/pos/compras" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--primary); color: var(--primary);">
+                🚚 Compras a Proveedores
+              </a>
             </div>
           } @else {
             <p style="font-size: 0.9rem; color: var(--text-muted); width: 100%; text-align: center; margin: 20px 0;">Usa el botón "Abrir Caja" para comenzar a vender.</p>
           }
         </div>
 
-        <!-- TARJETA 2: Reportes y Operaciones (Admin o SuperAdmin) -->
+        <!-- TARJETA 2: Reportes y Operaciones -->
         @if (auth.isAdmin() || auth.isSuperAdmin()) {
           <div class="card" style="margin-bottom: 0; padding: 24px; display: flex; flex-direction: column; border-top: 4px solid var(--success);">
             <h3 style="color: var(--success); margin-bottom: 8px;">📊 Operaciones y Reportes</h3>
@@ -57,11 +60,15 @@ import { AuthService } from '../../../../core/services/auth.service';
               <a routerLink="/pos/ventas-reporte" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: var(--success);">
                 Reporte de Ventas
               </a>
+              <a routerLink="/pos/reporte-ganancias" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: var(--success);">
+                💰 Reporte de Ganancias
+              </a>
               <a routerLink="/pos/cierre-caja" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--warning); color: var(--warning);">
                 Realizar Cierre de Caja
               </a>
-
-              <!-- Botón de Sucursales (Solo SuperAdmin) -->
+              <a routerLink="/pos/reporte-compras" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--danger); color: var(--danger);">
+                🚚 Historial de Compras
+              </a>
               @if (auth.isSuperAdmin()) {
                 <a routerLink="/pos/sucursales" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--primary); color: var(--primary);">
                   🏪 Gestión de Sucursales
@@ -70,6 +77,12 @@ import { AuthService } from '../../../../core/services/auth.service';
 
               <a routerLink="/pos/configuracion" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--border); color: var(--text-main);">
                 ⚙️ Configuración del Sistema
+              </a>
+              <a routerLink="/pos/usuarios" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--primary); color: var(--primary);">
+                👥 Gestión de Usuarios
+              </a>
+              <a routerLink="/pos/devoluciones" class="btn-primary" style="text-decoration: none; padding: 12px; text-align: center; background: transparent; border: 1px solid var(--warning); color: var(--warning);">
+                🔄 Devoluciones
               </a>
             </div>
           </div>

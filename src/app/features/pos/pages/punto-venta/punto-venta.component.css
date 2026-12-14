@@ -1,24 +1,40 @@
+/* Contenedor principal de la caja */
 .pos-container {
   display: grid;
-  grid-template-columns: 2.2fr 1fr;
+  grid-template-columns: 1.8fr 1fr;
   gap: 16px;
-  height: calc(100vh - 160px);
+  height: calc(100vh - 220px); /* Ajusta este valor según tu pantalla */
   margin-top: 10px;
+  width: 100%;
+  overflow: hidden;
 }
 
+/* Los paneles internos tienen su propio scroll */
+.panel-catalogo, .panel-ticket {
+  display: flex;
+  flex-direction: column;
+  height: 100%; /* Ocupan toda la altura del contenedor */
+  overflow-y: auto; /* Scroll interno si hay mucho contenido */
+  margin-bottom: 0;
+  padding: 20px;
+}
+
+/* Tablet en horizontal o Notebooks pequeños */
 @media (max-width: 1024px) {
   .pos-container {
     grid-template-columns: 1.5fr 1fr;
-    height: calc(100vh - 140px);
+    height: calc(100vh - 220px);
   }
 }
 
+/* Tablets en vertical o celulares */
 @media (max-width: 768px) {
   .pos-container {
     grid-template-columns: 1fr;
     height: auto;
     display: flex;
     flex-direction: column;
+    overflow: visible;
   }
   .panel-ticket {
     order: -1;
