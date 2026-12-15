@@ -54,7 +54,6 @@ export class VentasService {
 
   // 2. Obtener ventas por rango de fechas
   async obtenerVentasPorPeriodo(fechaInicio: string, fechaFin: string) {
-    // Ajustamos las fechas para que abarquen todo el día
     const inicio = `${fechaInicio}T00:00:00`;
     const fin = `${fechaFin}T23:59:59`;
 
@@ -74,7 +73,6 @@ export class VentasService {
       .order('fecha', { ascending: false });
 
     if (error) throw new Error(error.message);
-    this._ventas.set(data || []);
     return data || [];
   }
 }

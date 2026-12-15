@@ -1,27 +1,40 @@
-.toasts {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  z-index: 1000;
+.pos-container {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr;
+  gap: 16px;
+  /* Ajustamos la altura para que quepa el header y el menú sin desbordar */
+  height: calc(100vh - 240px);
+  margin-top: 10px;
+  width: 100%;
+  /* NO usar overflow: hidden aquí para que la caja fluya */
 }
-.toast {
-  padding: 12px 20px;
-  border-radius: 8px;
-  color: #fff;
-  font-weight: 600;
-  font-size: .9rem;
-  box-shadow: 0 4px 12px rgba(0,0,0,.15);
-  cursor: pointer;
-  animation: slideIn .3s ease;
+
+@media (max-width: 1024px) {
+  .pos-container {
+    grid-template-columns: 1.5fr 1fr;
+    height: calc(100vh - 220px);
+  }
 }
-.toast-success { background: var(--success); }
-.toast-error   { background: var(--danger); }
-.toast-info    { background: var(--primary); }
-.toast-warning { background: var(--warning); }
-@keyframes slideIn {
-  from { opacity: 0; transform: translateY(20px); }
-  to   { opacity: 1; transform: translateY(0); }
+
+@media (max-width: 768px) {
+  .pos-container {
+    grid-template-columns: 1fr;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-ticket {
+    order: -1;
+    height: 400px;
+    margin-bottom: 16px;
+  }
+  .panel-catalogo {
+    height: 500px;
+  }
+  .pos-buscador {
+    flex-direction: column;
+  }
+  .pos-buscador input {
+    width: 100%;
+  }
 }

@@ -4,6 +4,8 @@ export interface Usuario {
   id: string;
   nombre: string;
   usuario: string;
-  password?: string; // En un sistema real NUNCA se guarda en texto plano
+  password?: string;
   rol: Rol;
+  negocio_id?: string;
+  sucursal_id?: string;
 }

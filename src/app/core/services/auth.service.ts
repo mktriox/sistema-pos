@@ -16,14 +16,13 @@ export class AuthService {
 
   private timeoutId: any;
 
-  // Usuario actual (público)
+  private _usuarios = signal<Usuario[]>([]);
   private _usuarioActual = signal<Usuario | null>(
     this.storage.get<Usuario>(this.KEY_SESSION)
   );
 
   public readonly usuarioActual = this._usuarioActual.asReadonly();
 
-  // Computed properties (asegúrate de que devuelvan boolean)
   public readonly isAdmin = computed<boolean>(() => {
     const rol = this._usuarioActual()?.rol;
     return rol === 'admin' || rol === 'superadmin';
@@ -34,64 +33,76 @@ export class AuthService {
   });
 
   constructor() {
-    // 1. Cargar sesión guardada
     const savedSession = this.storage.get<Usuario>(this.KEY_SESSION);
     if (savedSession) {
       this._usuarioActual.set(savedSession);
     }
 
-    // 2. Validar la sesión contra Supabase
     setTimeout(async () => {
-      if (this.supa.supabase && this._usuarioActual()) {
-        // Buscamos al usuario en la base de datos
-        const { data, error } = await this.supa.supabase
+      if (this.supa.supabase) {
+        // ✅ SOLO campos públicos, NUNCA password
+        const { data } = await this.supa.supabase
           .from('usuarios')
-          .select('*')
-          .eq('id', this._usuarioActual()?.id)
-          .single();
+          .select('id, nombre, usuario, rol, sucursal_id, negocio_id');
 
-        // Si el usuario ya no existe, o la contraseña cambió (el dato no coincide)
-        if (error || !data || data.password !== this._usuarioActual()?.password) {
-          // Cerramos la sesión por seguridad
-          this.logout();
-          return;
+        if (data) {
+          this._usuarios.set(data);
+          const actual = this._usuarioActual();
+          if (actual) {
+            const usuarioFresco = data.find(u => u.id === actual.id);
+            if (usuarioFresco) {
+              this._usuarioActual.set(usuarioFresco);
+              this.storage.set(this.KEY_SESSION, usuarioFresco);
+            }
+          }
         }
-
-        // Si todo está bien, actualizamos los datos (por si cambió el rol)
-        this._usuarioActual.set(data);
-        this.storage.set(this.KEY_SESSION, data);
       }
-    }, 500);
+    }, 200);
 
     this.iniciarDetectorInactividad();
   }
 
-  // --- LOGIN ASÍNCRONO ---
   async login(usuario: string, password: string): Promise<boolean> {
     if (!this.supa.supabase) return false;
 
     try {
-      console.log('Intentando login con:', { usuario, password });
+      // 1. Llamamos a la función RPC en Supabase
+      const { data, error } = await this.supa.supabase.rpc('login_usuario', {
+        p_usuario: usuario.trim(),
+        p_password: password.trim()
+      });
 
-      const { data, error } = await this.supa.supabase
-        .from('usuarios')
-        .select('*')
-        .eq('usuario', usuario)
-        .eq('password', password)
-        .maybeSingle();
-
-      console.log('Respuesta de Supabase:', { data, error });
-
-      if (error || !data) {
+      if (error) {
+        console.error('Error RPC:', error);
         return false;
       }
 
-      this._usuarioActual.set(data);
-      this.storage.set(this.KEY_SESSION, data);
+      if (!data || data.length === 0) {
+        console.log('Credenciales incorrectas');
+        return false;
+      }
+
+      // 2. Tomamos el primer resultado
+      const usuarioEncontrado = data[0];
+
+      // 3. Creamos el objeto Usuario (SIN password)
+      const usuarioSesion: Usuario = {
+        id: usuarioEncontrado.id,
+        nombre: usuarioEncontrado.nombre,
+        usuario: usuarioEncontrado.usuario,
+        rol: usuarioEncontrado.rol,
+        sucursal_id: usuarioEncontrado.sucursal_id,
+        negocio_id: usuarioEncontrado.negocio_id
+      };
+
+      // 4. Guardamos la sesión
+      this._usuarioActual.set(usuarioSesion);
+      this.storage.set(this.KEY_SESSION, usuarioSesion);
+
       return true;
 
     } catch (e) {
-      console.error('Error en login', e);
+      console.error('Error en login:', e);
       return false;
     }
   }
@@ -103,7 +114,57 @@ export class AuthService {
     this.router.navigate(['/login']);
   }
 
-  // --- Lógica de Inactividad (Se mantiene igual) ---
+  obtenerUsuarios(): Usuario[] {
+    return this._usuarios();
+  }
+
+  async crearUsuario(usuario: Omit<Usuario, 'id'>): Promise<void> {
+    if (!this.supa.supabase) throw new Error('Sin conexión a BD');
+    if (this._usuarios().some(u => u.usuario === usuario.usuario)) {
+      throw new Error('El nombre de usuario ya está en uso');
+    }
+    const nuevoUsuario: Usuario = {
+      ...usuario,
+      id: crypto.randomUUID()
+    };
+    const { error } = await this.supa.supabase.from('usuarios').insert([nuevoUsuario]);
+    if (error) throw new Error(error.message);
+    this._usuarios.update(list => [...list, nuevoUsuario]);
+  }
+
+  async actualizarUsuario(id: string, cambios: Partial<Usuario>): Promise<void> {
+    if (!this.supa.supabase) throw new Error('Sin conexión a BD');
+    const { error } = await this.supa.supabase
+      .from('usuarios')
+      .update(cambios)
+      .eq('id', id);
+    if (error) throw new Error(error.message);
+    this._usuarios.update(list =>
+      list.map(u => u.id === id ? { ...u, ...cambios } : u)
+    );
+    if (this._usuarioActual()?.id === id) {
+      const actualizado = this._usuarios().find(u => u.id === id);
+      if (actualizado) {
+        this._usuarioActual.set(actualizado);
+        this.storage.set(this.KEY_SESSION, actualizado);
+      }
+    }
+  }
+
+  async eliminarUsuario(id: string): Promise<void> {
+    if (!this.supa.supabase) throw new Error('Sin conexión a BD');
+    if (this._usuarioActual()?.id === id) {
+      throw new Error('No puedes eliminar tu propio usuario mientras estás en sesión');
+    }
+    const { error } = await this.supa.supabase
+      .from('usuarios')
+      .delete()
+      .eq('id', id);
+    if (error) throw new Error(error.message);
+    this._usuarios.update(list => list.filter(u => u.id !== id));
+  }
+
+  // --- Lógica de Inactividad ---
   private iniciarDetectorInactividad() {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -112,7 +173,6 @@ export class AuthService {
         this.cancelarTemporizador();
       }
     });
-
     ['mousemove', 'keydown', 'click', 'scroll'].forEach(evento => {
       document.addEventListener(evento, () => {
         if (!document.hidden && this._usuarioActual()) {

@@ -34,6 +34,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pos/pages/lista-departamentos/lista-departamentos.component').then(m => m.ListaDepartamentosComponent)
       },
       {
+        path: 'reporte-ganancias',
+        canActivate: [authGuard, adminGuard],
+        loadComponent: () => import('./features/pos/pages/reporte-ganancias/reporte-ganancias.component').then(m => m.ReporteGananciasComponent)
+      },
+      {
         path: 'inventario',
         canActivate: [adminGuard], // <-- Admin
         loadComponent: () => import('./features/pos/pages/inventario/inventario.component').then(m => m.InventarioComponent),
@@ -65,10 +70,31 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pos/pages/sucursales/sucursales.component').then(m => m.SucursalesComponent)
       },
       {
+        path: 'usuarios',
+        canActivate: [adminGuard], // Admin y Superadmin pueden entrar
+        loadComponent: () => import('./features/pos/pages/gestion-usuarios/gestion-usuarios.component').then(m => m.GestionUsuariosComponent)
+      },
+      {
         path: 'configuracion',
         canActivate: [adminGuard], // <-- Admin
         loadComponent: () => import('./features/pos/pages/configuracion-pos/configuracion-pos.component').then(m => m.ConfiguracionPosComponent)
-      }
+      },
+      {
+        path: 'compras',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/pos/pages/compras-proveedores/compras-proveedores.component')
+          .then(m => m.ComprasProveedoresComponent)
+      },
+      {
+        path: 'reporte-compras',
+        canActivate: [authGuard, adminGuard], // <-- Solo adminGuard (NO superAdminGuard)
+        loadComponent: () => import('./features/pos/pages/reporte-compras/reporte-compras.component').then(m => m.ReporteComprasComponent)
+      },
+      {
+        path: 'devoluciones',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/pos/pages/devoluciones/devoluciones.component').then(m => m.DevolucionesComponent)
+      },
     ]
   },
   { path: '', redirectTo: 'pos', pathMatch: 'full' },

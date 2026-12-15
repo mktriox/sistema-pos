@@ -25,7 +25,6 @@
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  background: var(--bg-card);
 
 }
 /*variables para el modo oscuro*/
@@ -48,15 +47,26 @@ body.dark-mode{
   padding: 0;
 }
 
+html {
+  background-color: var(--bg-body);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-color: var(--bg-body);
   color: var(--text-main);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   position: relative;
   min-height: 100vh;
+  overflow-x: hidden;
   transition: background-color 0.3s, color 0.3s;
+
+  /* Fondo fijo que cubre toda la pantalla */
+  background-color: var(--bg-body);
+  background-attachment: fixed;
 }
 
 /* Logo de fondo en la esquina superior derecha */
@@ -87,6 +97,7 @@ body::after {
   z-index: -1;
   pointer-events: none;
 }
+
 
 .container {
   max-width: 1100px;

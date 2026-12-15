@@ -86,28 +86,30 @@ export class CierreCajaComponent implements OnInit {
   async cargarResumen() {
     const userId = this.authSvc.usuarioActual()?.id || '';
     try {
-      //Buscar el turno abierto actual
+      // 1. Buscar el turno abierto actual
       const { data: apertura } = await this.supa.supabase
         .from('cortes_caja')
         .select('*')
-        .eq('estado','abierto')
+        .eq('estado', 'abierto')
         .eq('usuario_id', userId)
-        .order('fecha_apertura',{ascending:false})
+        .order('fecha_apertura', { ascending: false })
         .limit(1)
-        .single();
-      const montoInicial = apertura ? Number(apertura.monto_inicial): 0;
+        .maybeSingle();
+
+      const montoInicial = apertura ? Number(apertura.monto_inicial) : 0;
       const idApertura = apertura ? apertura.id : null;
 
-      //2. Sumar las ventas del turno(Solo efectivo)
-      const ventas = await this.cortesSvc.obtenerResumenTurno(userId)
-      //3. Actualizar el signal con el monto inicial sumado
+      // 2. Sumar las ventas del turno (ya restadas las devoluciones)
+      const ventas = await this.cortesSvc.obtenerResumenTurno(userId);
+
+      // 3. Actualizar el signal con el monto inicial sumado
       this.resumen.set({
         cantidadTransacciones: ventas.cantidadTransacciones,
         totalVentas: ventas.totalVentas,
         efectivoEsperado: montoInicial + ventas.efectivoEsperado
       });
 
-      //Guardamos el ID del corte para cerrarlo luego
+      // Guardamos el ID del corte para cerrarlo luego
       (this as any).idCorteActual = idApertura;
 
     } catch (e: any) {

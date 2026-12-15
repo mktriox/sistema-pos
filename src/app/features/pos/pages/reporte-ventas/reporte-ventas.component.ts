@@ -24,7 +24,7 @@ import { NotificationService } from '../../../../core/services/notification.serv
         </div>
       </div>
 
-      <!-- Botones de Acción (ÚNICO BLOQUE) -->
+      <!-- Botones de Acción -->
       <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 24px;">
         <button class="btn-primary" (click)="buscar()">🔍 Buscar Ventas</button>
         <button class="btn-success" (click)="exportarCSV()" [disabled]="ventas().length === 0">
@@ -56,12 +56,13 @@ import { NotificationService } from '../../../../core/services/notification.serv
               <th>Método de Pago</th>
               <th>Subtotal</th>
               <th>IVA</th>
+              <th>Devuelto</th>
               <th>Total</th>
             </tr>
           </thead>
           <tbody>
             @if (ventas().length === 0) {
-              <tr><td colspan="6" style="text-align: center; padding: 40px;">No hay ventas en este periodo.</td></tr>
+              <tr><td colspan="7" style="text-align: center; padding: 40px;">No hay ventas en este periodo.</td></tr>
             }
             @for (v of ventas(); track v.id) {
               <tr>
@@ -70,6 +71,7 @@ import { NotificationService } from '../../../../core/services/notification.serv
                 <td>{{ v.metodo_pago || 'Efectivo' }}</td>
                 <td>$ {{ v.subtotal | number:'1.0-0' }}</td>
                 <td>$ {{ v.iva | number:'1.0-0' }}</td>
+                <td style="text-align: right; color: var(--danger);">$ {{ v.monto_devuelto | number:'1.0-0' }}</td>
                 <td><strong style="color: var(--success);">$ {{ v.total | number:'1.0-0' }}</strong></td>
               </tr>
             }
@@ -89,7 +91,8 @@ export class ReporteVentasComponent {
   ventas = signal<any[]>([]);
 
   totalPeriodo() {
-    return this.ventas().reduce((acc, v) => acc + Number(v.total), 0);
+    return this.ventas().reduce((acc, v) =>
+      acc + (Number(v.total) - Number(v.monto_devuelto || 0)), 0);
   }
 
   async buscar() {
@@ -108,16 +111,12 @@ export class ReporteVentasComponent {
     const ventasData = this.ventas();
     if (ventasData.length === 0) return;
 
-    // 1. Crear la cabecera
-    let csvContent = "Folio;Fecha;Metodo de Pago;Subtotal;IVA;Total\n";
-
-    // 2. Agregar las filas
+    let csvContent = "Folio;Fecha;Metodo de Pago;Subtotal;IVA;Devuelto;Total\n";
     ventasData.forEach(v => {
       const fecha = new Date(v.fecha).toLocaleString();
-      csvContent += `${v.folio};${fecha};${v.metodo_pago};${v.subtotal};${v.iva};${v.total}\n`;
+      csvContent += `${v.folio};${fecha};${v.metodo_pago};${v.subtotal};${v.iva};${v.monto_devuelto || 0};${v.total}\n`;
     });
 
-    // 3. Crear el archivo y forzar la descarga
     const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
