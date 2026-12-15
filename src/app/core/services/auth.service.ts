@@ -40,7 +40,11 @@ export class AuthService {
 
     setTimeout(async () => {
       if (this.supa.supabase) {
-        const { data } = await this.supa.supabase.from('usuarios').select('*');
+        // ✅ SOLO campos públicos, NUNCA password
+        const { data } = await this.supa.supabase
+          .from('usuarios')
+          .select('id, nombre, usuario, rol, sucursal_id, negocio_id');
+
         if (data) {
           this._usuarios.set(data);
           const actual = this._usuarioActual();

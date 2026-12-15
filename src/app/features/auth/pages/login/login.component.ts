@@ -33,10 +33,7 @@ import { Router } from '@angular/router';
           Ingresar al Sistema
         </button>
 
-        <div style="margin-top: 24px; font-size: 0.8rem; color: var(--text-muted); text-align: center;">
-          <p><strong>Admin:</strong> admin / admin</p>
-          <p><strong>Vendedor:</strong> vendedor / vendedor123</p>
-        </div>
+
       </div>
     </div>
   `

@@ -127,15 +127,16 @@ export class GestionUsuariosComponent {
   }
 
   editarUsuario(u: Usuario) {
-    //validacion de seguridad, si el usuario a editar es SuperAdmin y el que lo edita no lo es, bloquear
-    if(u.rol === 'superadmin' && !this.auth.isSuperAdmin()){
-      return this.notify.error('No tienes permisos para editar a un SuperUsuario');
+    if (u.rol === 'superadmin' && !this.auth.isSuperAdmin()) {
+      return this.notify.error('No tienes permisos para editar a un Superadmin');
     }
+
     this.usuarioEditando.set(u);
+    // ✅ NO precargar la contraseña
     this.form = {
       nombre: u.nombre,
       usuario: u.usuario,
-      password: u.password || '',
+      password: '', // <-- vacío
       rol: u.rol
     };
     this.errorMsg = '';
@@ -146,24 +147,37 @@ export class GestionUsuariosComponent {
     this.modalAbierto.set(false);
   }
 
-  async guardar(){
-    if(!this.form.nombre || !this.form.usuario || !this.form.password){
-      this.errorMsg = 'Todos los campos son obligatorios';
+  async guardar() {
+    if (!this.form.nombre || !this.form.usuario) {
+      this.errorMsg = 'Nombre y usuario son obligatorios';
       return;
     }
 
-    try{
-      if(this.usuarioEditando()){
-        await this.auth.actualizarUsuario(this.usuarioEditando()!.id, this.form);
+    // Si es nuevo, la contraseña es obligatoria
+    if (!this.usuarioEditando() && !this.form.password) {
+      this.errorMsg = 'La contraseña es obligatoria para nuevos usuarios';
+      return;
+    }
+
+    try {
+      if (this.usuarioEditando()) {
+        // Solo actualizar password si se escribió una nueva
+        const cambios: any = {
+          nombre: this.form.nombre,
+          rol: this.form.rol
+        };
+        if (this.form.password) {
+          cambios.password = this.form.password;
+        }
+        await this.auth.actualizarUsuario(this.usuarioEditando()!.id, cambios);
         this.notify.success('Usuario actualizado');
-      }else{
+      } else {
         await this.auth.crearUsuario(this.form);
-        this.notify.success('Usuario Creado');
+        this.notify.success('Usuario creado');
       }
       this.cerrarModal();
-    }catch (e: any) {
-      this.errorMsg = e.message || 'Error al guardar el usuario';
-      console.error('Error al guardar: ', e);
+    } catch (e: any) {
+      this.errorMsg = e.message;
     }
   }
 
