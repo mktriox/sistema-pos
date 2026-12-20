@@ -358,42 +358,61 @@ export class PuntoVentaComponent implements AfterViewInit {
     if (!this.sucursalActiva()) {
       return this.notify.error('No se ha asignado una sucursal a este usuario.');
     }
+
     try {
       const venta = {
-        folio: '',
         subtotal: this.subtotal(),
         iva: this.iva(),
         total: this.total(),
-        usuario_id: this.authSvc.usuarioActual()?.id,
         metodo_pago: this.metodoPago(),
-        sucursal_id: this.sucursalActiva()
+        sucursal_id: this.sucursalActiva(),
+        cliente_fidelizacion: this.codigoFidelizacion.trim() || null
       };
-      const detalles = this.itemsVenta()
-        .filter(item => item.producto.id && !item.producto.id.startsWith('granel-'))
-        .map(item => ({
-          producto_id: item.producto.id,
-          cantidad: item.cantidad,
-          precio_unitario: item.producto.precio_venta,
-          subtotal: item.subtotal
-        }));
-      const ventaGuardada = await this.ventasSvc.registrarVenta(venta, detalles);
-      for (const item of this.itemsVenta()) {
-        if (item.producto.id && !item.producto.id.startsWith('granel-')) {
-          await this.productosSvc.descontarStock(
-            item.producto.id!,
-            item.cantidad,
-            'Venta en caja',
-            this.authSvc.usuarioActual()?.id
-          );
-        }
-      }
+
+      // Mapeamos TODOS los items, incluyendo los de granel
+      const detalles = this.itemsVenta().map(item => ({
+        producto_id: item.producto.id?.startsWith('granel-') ? null : item.producto.id,
+        cantidad: item.cantidad,
+        precio_unitario: item.producto.precio_venta,
+        subtotal: item.subtotal,
+        es_granel: item.producto.id?.startsWith('granel-') || false
+      }));
+
+      // Llamada atómica al servidor (venta + detalle + stock)
+      const resultado = await this.ventasSvc.registrarVenta(venta, detalles);
+
+      // Integración con fidelización
       if (this.codigoFidelizacion.trim() !== '') {
-        await this.enviarAFidelizacion(this.codigoFidelizacion.trim(), this.total(), ventaGuardada.folio);
+        await this.enviarAFidelizacion(
+          this.codigoFidelizacion.trim(),
+          this.total(),
+          resultado.folio
+        );
       }
-      this.ultimaVenta = ventaGuardada;
-      this.ultimosDetalles = this.itemsVenta();
-      this.imprimirTicket(ventaGuardada, this.itemsVenta());
-      this.notify.success(`Venta cobrada y stock actualizado.`);
+
+      // Imprimir ticket con el folio real generado en servidor
+      const ventaParaTicket = {
+        ...venta,
+        folio: resultado.folio
+      };
+      // ✅ Guardar la última venta ANTES de imprimir (para reimprimir después)
+      this.ultimaVenta = {
+        folio: resultado.folio,
+        subtotal: this.subtotal(),
+        iva: this.iva(),
+        total: this.total()
+      };
+      this.ultimosDetalles = this.itemsVenta().map(item => ({
+        producto: { nombre: item.producto.nombre },
+        cantidad: item.cantidad,
+        subtotal: item.subtotal
+      }));
+      this.imprimirTicket(ventaParaTicket, this.itemsVenta());
+
+
+      this.notify.success(`Venta ${resultado.folio} cobrada y stock actualizado.`);
+
+      // Limpiar
       this.itemsVenta.set([]);
       this.ultimoProductoId.set(null);
       this.calcularTotales();
@@ -403,7 +422,9 @@ export class PuntoVentaComponent implements AfterViewInit {
       this.inputBusqueda.nativeElement.value = '';
       this.cuponDisponible.set(null);
       this.descuentoAplicado.set(false);
+
       setTimeout(() => this.inputBusqueda.nativeElement.focus(), 100);
+
     } catch (error: any) {
       this.notify.error('Error al procesar la venta: ' + error.message);
     }
@@ -438,6 +459,8 @@ export class PuntoVentaComponent implements AfterViewInit {
       this.filtroDepartamento.set('');
       this.mostrarCatalogo.set(false);
       this.inputBusqueda.nativeElement.value = '';
+      this.cuponDisponible.set(null);
+      this.descuentoAplicado.set(false);
     }
   }
 
@@ -547,19 +570,30 @@ export class PuntoVentaComponent implements AfterViewInit {
     iframe.style.height = '0px';
     iframe.style.border = 'none';
     document.body.appendChild(iframe);
+
     const doc = iframe.contentWindow?.document;
-    if (doc) {
-      doc.open();
-      doc.write(ticketHtml);
-      doc.close();
-      iframe.onload = () => {
-        setTimeout(() => {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-          setTimeout(() => document.body.removeChild(iframe), 1000);
-        }, 300);
-      };
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
     }
+
+    doc.open();
+    doc.write(ticketHtml);
+    doc.close();
+
+// No dependemos de onload; usamos timeout y limpiamos SIEMPRE
+    setTimeout(() => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+      } catch (e) {
+        console.error('Error al imprimir', e);
+      }
+      // Limpiar el iframe pase lo que pase (éxito o cancelación)
+      setTimeout(() => {
+        if (document.body.contains(iframe)) document.body.removeChild(iframe);
+      }, 500);
+    }, 300);
   }
 
   obtenerNombreSucursal(): string {
@@ -605,7 +639,7 @@ export class PuntoVentaComponent implements AfterViewInit {
   }
 
   reimprimirUltimoTicket() {
-    if (!this.ultimaVenta) {
+    if (!this.ultimaVenta || !this.ultimosDetalles.length) {
       return this.notify.warning('No hay un ticket reciente para reimprimir');
     }
     this.imprimirTicket(this.ultimaVenta, this.ultimosDetalles);
@@ -614,7 +648,13 @@ export class PuntoVentaComponent implements AfterViewInit {
 
   async verificarDescuentos(): Promise<void> {
     const codigo = this.codigoFidelizacion.trim();
-    if (!codigo) return;
+
+    // Si no hay código, limpiar cualquier cupón previo
+    if (!codigo) {
+      this.cuponDisponible.set(null);
+      this.descuentoAplicado.set(false);
+      return;
+    }
 
     try {
       const response = await fetch('https://gwjfknklnktzdwhyflsa.supabase.co/functions/v1/obtener-descuentos-cliente', {
@@ -626,16 +666,32 @@ export class PuntoVentaComponent implements AfterViewInit {
         body: JSON.stringify({ codigoCliente: codigo })
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data.descuentos && data.descuentos.length > 0) {
-          const mejorDescuento = data.descuentos[0];
-          this.cuponDisponible.set(mejorDescuento);
-          this.notify.info(`🎟️ Cliente ${data.cliente.nombre} tiene un descuento del ${mejorDescuento.porcentaje}% disponible.`);
-        }
+      if (!response.ok) {
+        // Si la función falla, limpiar cupón por seguridad
+        this.cuponDisponible.set(null);
+        this.descuentoAplicado.set(false);
+        return;
       }
+
+      // Leer el body UNA sola vez
+      const data = await response.json();
+
+      // Si el cliente tiene descuentos disponibles
+      if (data.descuentos && data.descuentos.length > 0) {
+        const mejorDescuento = data.descuentos[0];
+        this.cuponDisponible.set(mejorDescuento);
+        this.notify.info(`🎟️ Cliente ${data.cliente?.nombre || 'desconocido'} tiene un descuento del ${mejorDescuento.porcentaje}% disponible.`);
+      } else {
+        // Si NO tiene descuentos, limpiar cualquier cupón previo
+        this.cuponDisponible.set(null);
+        this.descuentoAplicado.set(false);
+      }
+
     } catch (e) {
       console.error('Error consultando fidelización', e);
+      // Ante un error de red, limpiar cupón por seguridad
+      this.cuponDisponible.set(null);
+      this.descuentoAplicado.set(false);
     }
   }
 

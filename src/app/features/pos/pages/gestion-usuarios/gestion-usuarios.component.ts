@@ -1,9 +1,9 @@
-import {Component, inject, signal} from '@angular/core';
-import {AuthService} from "../../../../core/services/auth.service";
-import {NotificationService} from "../../../../core/services/notification.service";
-import {Rol, Usuario} from "../../../../core/models/usuario.model";
-import {FormsModule} from "@angular/forms";
-import {CommonModule} from "@angular/common";
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../../../core/services/auth.service';
+import { NotificationService } from '../../../../core/services/notification.service';
+import { Rol, Usuario } from '../../../../core/models/usuario.model';
 
 @Component({
   selector: 'app-gestion-usuarios',
@@ -24,16 +24,16 @@ import {CommonModule} from "@angular/common";
           <thead>
             <tr>
               <th>Nombre</th>
-              <th>Usuario</th>
+              <th>Email</th>
               <th>Rol</th>
               <th>Acciones</th>
             </tr>
           </thead>
           <tbody>
-            @for (u of auth.obtenerUsuarios(); track u.id) {
+            @for (u of usuarios(); track u.id) {
               <tr>
                 <td><strong>{{ u.nombre }}</strong></td>
-                <td>{{ u.usuario }}</td>
+                <td>{{ u.email }}</td>
                 <td>
                   @if (u.rol === 'superadmin') {
                     <span class="badge" style="background: #fef08a; color: #854d0e;">👑 SUPERADMIN</span>
@@ -71,11 +71,11 @@ import {CommonModule} from "@angular/common";
             <input [(ngModel)]="form.nombre" placeholder="Ej: Juan Pérez">
           </div>
           <div class="form-group">
-            <label>Nombre de usuario (para login)</label>
-            <input [(ngModel)]="form.usuario" placeholder="Ej: juanp">
+            <label>Email (para login)</label>
+            <input type="email" [(ngModel)]="form.email" placeholder="Ej: juan@tunegocio.cl">
           </div>
           <div class="form-group">
-            <label>Contraseña</label>
+            <label>Contraseña {{ usuarioEditando() ? '(dejar vacío para no cambiar)' : '' }}</label>
             <input type="password" [(ngModel)]="form.password" placeholder="••••••••">
           </div>
           <div class="form-group">
@@ -83,7 +83,6 @@ import {CommonModule} from "@angular/common";
             <select [(ngModel)]="form.rol">
               <option value="vendedor">Vendedor (Solo Caja)</option>
               <option value="admin">Administrador (Dueño de Negocio)</option>
-              <!-- Solo el superadmin puede crear otros superadmins -->
               @if (auth.isSuperAdmin()) {
                 <option value="superadmin">Superadmin (Dueño del Software)</option>
               }
@@ -103,57 +102,65 @@ import {CommonModule} from "@angular/common";
     }
   `
 })
-
-export class GestionUsuariosComponent {
+export class GestionUsuariosComponent implements OnInit {
   public auth = inject(AuthService);
   private notify = inject(NotificationService);
 
   modalAbierto = signal(false);
   usuarioEditando = signal<Usuario | null>(null);
-  errorMsg: string = '';
+  errorMsg = '';
+  usuarios = signal<Usuario[]>([]);
 
   form = {
-    nombre:'',
-    usuario:'',
-    password:'',
-    rol:'vendedor' as Rol
+    nombre: '',
+    email: '',
+    password: '',
+    rol: 'vendedor' as Rol
   };
 
-  abrirModal(){
+  async ngOnInit() {
+    await this.recargarUsuarios();
+  }
+
+  async recargarUsuarios() {
+    const lista = await this.auth.obtenerUsuarios();
+    const filtrados = this.auth.isSuperAdmin()
+      ? lista
+      : lista.filter(u => u.rol !== 'superadmin');
+    this.usuarios.set(filtrados);
+  }
+
+  abrirModal() {
     this.usuarioEditando.set(null);
-    this.form = {nombre:'', usuario: '',password: '', rol: 'vendedor'};
+    this.form = { nombre: '', email: '', password: '', rol: 'vendedor' };
     this.errorMsg = '';
-    this.modalAbierto.set(true)
+    this.modalAbierto.set(true);
   }
 
   editarUsuario(u: Usuario) {
     if (u.rol === 'superadmin' && !this.auth.isSuperAdmin()) {
       return this.notify.error('No tienes permisos para editar a un Superadmin');
     }
-
     this.usuarioEditando.set(u);
-    // ✅ NO precargar la contraseña
     this.form = {
       nombre: u.nombre,
-      usuario: u.usuario,
-      password: '', // <-- vacío
+      email: u.email,
+      password: '',
       rol: u.rol
     };
     this.errorMsg = '';
     this.modalAbierto.set(true);
   }
 
-  cerrarModal(){
+  cerrarModal() {
     this.modalAbierto.set(false);
   }
 
   async guardar() {
-    if (!this.form.nombre || !this.form.usuario) {
-      this.errorMsg = 'Nombre y usuario son obligatorios';
+    if (!this.form.nombre || !this.form.email) {
+      this.errorMsg = 'Nombre y email son obligatorios';
       return;
     }
-
-    // Si es nuevo, la contraseña es obligatoria
     if (!this.usuarioEditando() && !this.form.password) {
       this.errorMsg = 'La contraseña es obligatoria para nuevos usuarios';
       return;
@@ -161,14 +168,12 @@ export class GestionUsuariosComponent {
 
     try {
       if (this.usuarioEditando()) {
-        // Solo actualizar password si se escribió una nueva
         const cambios: any = {
           nombre: this.form.nombre,
-          rol: this.form.rol
+          rol: this.form.rol,
+          email: this.form.email
         };
-        if (this.form.password) {
-          cambios.password = this.form.password;
-        }
+        if (this.form.password) cambios.password = this.form.password;
         await this.auth.actualizarUsuario(this.usuarioEditando()!.id, cambios);
         this.notify.success('Usuario actualizado');
       } else {
@@ -176,35 +181,28 @@ export class GestionUsuariosComponent {
         this.notify.success('Usuario creado');
       }
       this.cerrarModal();
+      await this.recargarUsuarios();
     } catch (e: any) {
       this.errorMsg = e.message;
     }
   }
 
-  async borrarUsuario(id: string){
-   const usuario = this.auth.obtenerUsuarios()
-     .find(u => u.id === id);
-   //Validación de seguridad
-    if(usuario?.rol === 'superadmin' && !this.auth.isSuperAdmin()){
+  async borrarUsuario(id: string) {
+    const lista = await this.auth.obtenerUsuarios();
+    const usuario = lista.find(u => u.id === id);
+
+    if (usuario?.rol === 'superadmin' && !this.auth.isSuperAdmin()) {
       return this.notify.error('No tienes permisos para eliminar a un SuperAdmin');
     }
 
-    if(!confirm('¿Estás seguro de eliminar este usuario?')) return;
-    try{
+    if (!confirm('¿Estás seguro de eliminar este usuario?')) return;
+
+    try {
       await this.auth.eliminarUsuario(id);
-      this.notify.success('Usuario Eliminado');
-    }catch (e: any) {
+      this.notify.success('Usuario eliminado');
+      await this.recargarUsuarios();
+    } catch (e: any) {
       this.notify.error(e.message);
     }
-  }
-
-  obtenerUsuariosVisibles(){
-    const usuarios = this.auth.obtenerUsuarios();
-    //Si el usuario actual es SuperAdmin
-    if(this.auth.isSuperAdmin()){
-      return usuarios;
-    }
-    //Si es Admin(dueño del negocio), no puede ver al SuperAdmin
-    return usuarios.filter(u => u.rol !=='superadmin');
   }
 }

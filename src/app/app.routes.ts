@@ -91,6 +91,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/pos/pages/reporte-compras/reporte-compras.component').then(m => m.ReporteComprasComponent)
       },
       {
+        path: 'reporte-ganancias',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/pos/pages/reporte-ganancias/reporte-ganancias.component').then(m => m.ReporteGananciasComponent)
+      },
+      {
         path: 'devoluciones',
         canActivate: [adminGuard],
         loadComponent: () => import('./features/pos/pages/devoluciones/devoluciones.component').then(m => m.DevolucionesComponent)

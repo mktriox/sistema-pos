@@ -1,8 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AuthService } from '../../../../core/services/auth.service';
 import { Router } from '@angular/router';
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -17,8 +17,8 @@ import { Router } from '@angular/router';
         </div>
 
         <div class="form-group">
-          <label>Usuario</label>
-          <input [(ngModel)]="usuario" placeholder="Ej: admin">
+          <label>Email</label>
+          <input type="email" [(ngModel)]="email" placeholder="tu@email.com">
         </div>
         <div class="form-group">
           <label>Contraseña</label>
@@ -32,8 +32,6 @@ import { Router } from '@angular/router';
         <button class="btn-primary" style="width: 100%; padding: 12px;" (click)="ingresar()">
           Ingresar al Sistema
         </button>
-
-
       </div>
     </div>
   `
@@ -42,14 +40,12 @@ export class LoginComponent {
   private auth = inject(AuthService);
   private router = inject(Router);
 
-  usuario = '';
+  email = '';
   password = '';
   error = '';
 
   async ingresar() {
-    // Forzamos la validación contra Supabase
-    const exito = await this.auth.login(this.usuario, this.password);
-
+    const exito = await this.auth.login(this.email, this.password);
     if (exito) {
       this.router.navigate(['/pos']);
     } else {
