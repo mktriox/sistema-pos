@@ -19,37 +19,24 @@ export class VentasService {
   readonly ventas = this._ventas.asReadonly();
 
   // 1. Registrar una nueva venta
-  async registrarVenta(venta: Venta, detalles: any[]) {
-    // Generar un folio único (Ej: V-20261208-1234)
-    const dateStr = new Date().toISOString().slice(0,10).replace(/-/g, '');
-    const random = Math.floor(Math.random() * 9000) + 1000;
-    venta.folio = `V-${dateStr}-${random}`;
+  async registrarVenta(venta: any, detalles: any[]): Promise<any> {
+    if (!this.supa.supabase) throw new Error('Sin conexión a BD');
 
-    // Insertar cabecera de venta
-    const { data: ventaData, error: ventaError } = await this.supa.supabase
-      .from('ventas')
-      .insert([venta])
-      .select()
-      .single();
-
-    if (ventaError) throw new Error(ventaError.message);
-
-    // Insertar detalles
-    const detallesConId = detalles.map(d => ({
-      venta_id: ventaData.id,
-      producto_id: d.producto_id,
+    const items = detalles.map(d => ({
+      producto_id: d.producto_id,          // puede ser null
       cantidad: d.cantidad,
-      precio_unitario: d.precio_unitario,
-      subtotal: d.subtotal
+      subtotal: d.es_granel ? d.subtotal : undefined,
+      es_granel: d.es_granel || false
     }));
 
-    const { error: detalleError } = await this.supa.supabase
-      .from('ventas_detalle')
-      .insert(detallesConId);
+    const { data, error } = await this.supa.supabase.rpc('registrar_venta', {
+      p_sucursal_id: venta.sucursal_id || null,
+      p_metodo_pago: venta.metodo_pago || 'Efectivo',
+      p_detalles: items
+    });
 
-    if (detalleError) throw new Error(detalleError.message);
-
-    return ventaData;
+    if (error) throw new Error(error.message);
+    return data;
   }
 
   // 2. Obtener ventas por rango de fechas
