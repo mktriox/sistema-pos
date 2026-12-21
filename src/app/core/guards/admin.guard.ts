@@ -8,6 +8,6 @@ export const adminGuard = () => {
 
   if (auth.isAdmin()) return true;
 
-  router.navigate(['/clientes']);
+  router.navigate(['/pos']);
   return false;
 };

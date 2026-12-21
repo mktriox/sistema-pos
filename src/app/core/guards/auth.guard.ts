@@ -6,8 +6,8 @@ export const authGuard = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  // Esperar hasta 3 segundos a que se resuelva la sesión
-  for (let i = 0; i < 30; i++) {
+  // Esperar hasta 1 segundo a que el perfil esté cargado
+  for (let i = 0; i < 10; i++) {
     if (auth.usuarioActual() !== null) return true;
     await new Promise(r => setTimeout(r, 100));
   }

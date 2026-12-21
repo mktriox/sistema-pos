@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { adminGuard } from './core/guards/admin.guard';
-import {superadminGuard} from "./core/guards/superadmin.guard";
+import { superadminGuard } from './core/guards/superadmin.guard';
 
 export const routes: Routes = [
   {
@@ -11,7 +11,7 @@ export const routes: Routes = [
   },
   {
     path: 'pos',
-    canActivate: [authGuard], // <-- SOLO authGuard (Cualquier usuario logueado puede entrar)
+    canActivate: [authGuard],
     children: [
       {
         path: '',
@@ -21,16 +21,15 @@ export const routes: Routes = [
         path: 'venta',
         loadComponent: () => import('./features/pos/pages/punto-venta/punto-venta.component').then(m => m.PuntoVentaComponent)
       },
-
       // --- Rutas exclusivas para Administradores ---
       {
         path: 'productos',
-        canActivate: [adminGuard], // <-- Admin
+        canActivate: [adminGuard],
         loadComponent: () => import('./features/pos/pages/lista-productos/lista-productos.component').then(m => m.ListaProductosComponent)
       },
       {
         path: 'departamentos',
-        canActivate: [adminGuard], // <-- Admin
+        canActivate: [adminGuard],
         loadComponent: () => import('./features/pos/pages/lista-departamentos/lista-departamentos.component').then(m => m.ListaDepartamentosComponent)
       },
       {
@@ -40,7 +39,7 @@ export const routes: Routes = [
       },
       {
         path: 'inventario',
-        canActivate: [adminGuard], // <-- Admin
+        canActivate: [adminGuard],
         loadComponent: () => import('./features/pos/pages/inventario/inventario.component').then(m => m.InventarioComponent),
         children: [
           { path: '', redirectTo: 'agregar', pathMatch: 'full' },
@@ -52,7 +51,7 @@ export const routes: Routes = [
       },
       {
         path: 'ventas-reporte',
-        canActivate: [adminGuard], // <-- Admin
+        canActivate: [adminGuard],
         loadComponent: () => import('./features/pos/pages/reporte-ventas/reporte-ventas.component').then(m => m.ReporteVentasComponent)
       },
       {
@@ -66,17 +65,17 @@ export const routes: Routes = [
       },
       {
         path: 'sucursales',
-        canActivate: [superadminGuard], // <-- Admin
+        canActivate: [superadminGuard],
         loadComponent: () => import('./features/pos/pages/sucursales/sucursales.component').then(m => m.SucursalesComponent)
       },
       {
         path: 'usuarios',
-        canActivate: [adminGuard], // Admin y Superadmin pueden entrar
+        canActivate: [adminGuard],
         loadComponent: () => import('./features/pos/pages/gestion-usuarios/gestion-usuarios.component').then(m => m.GestionUsuariosComponent)
       },
       {
         path: 'configuracion',
-        canActivate: [adminGuard], // <-- Admin
+        canActivate: [adminGuard],
         loadComponent: () => import('./features/pos/pages/configuracion-pos/configuracion-pos.component').then(m => m.ConfiguracionPosComponent)
       },
       {
@@ -87,13 +86,8 @@ export const routes: Routes = [
       },
       {
         path: 'reporte-compras',
-        canActivate: [authGuard, adminGuard], // <-- Solo adminGuard (NO superAdminGuard)
+        canActivate: [authGuard, adminGuard],
         loadComponent: () => import('./features/pos/pages/reporte-compras/reporte-compras.component').then(m => m.ReporteComprasComponent)
-      },
-      {
-        path: 'reporte-ganancias',
-        canActivate: [adminGuard],
-        loadComponent: () => import('./features/pos/pages/reporte-ganancias/reporte-ganancias.component').then(m => m.ReporteGananciasComponent)
       },
       {
         path: 'devoluciones',

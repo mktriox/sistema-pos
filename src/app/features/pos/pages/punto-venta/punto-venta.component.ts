@@ -10,6 +10,7 @@ import { AuthService } from "../../../../core/services/auth.service";
 import { ConfiguracionPosService } from '../../services/configuracion-pos.service';
 import { SupabaseService } from "../../../../core/services/supabase.service";
 import { SucursalesService } from "../../services/sucursales.service";
+import {environment} from "../../../../../environments/environment";
 
 interface ItemVenta {
   producto: Producto;
@@ -35,7 +36,7 @@ interface ItemVenta {
     <div class="pos-container">
 
       <!-- PANEL IZQUIERDO -->
-      <div class="card panel-catalogo" style="display: flex; flex-direction: column; margin-bottom: 0; ">
+      <div class="card panel-catalogo" style="display: flex; flex-direction: column; margin-bottom: 0;">
         <div class="pos-buscador" style="display: flex; gap: 12px; margin-bottom: 20px; background: var(--bg-body); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
           <label style="font-weight: bold; color: var(--primary); margin: 0; display: flex; align-items: center;">Código:</label>
           <input
@@ -168,8 +169,14 @@ interface ItemVenta {
         @if (cuponDisponible()) {
           <div style="margin-top: 12px; padding: 12px; background: var(--warning-light); border-radius: 8px; border: 1px solid var(--warning);">
             <p style="margin: 0 0 8px 0; font-size: 0.85rem; font-weight: bold; color: #92400e;">
-              🎟️ Descuento del {{ cuponDisponible().porcentaje }}% aplicado
+              🎟️ Descuento del {{ cuponDisponible().porcentaje }}% disponible
             </p>
+            <button class="btn-sm"
+                    [style.background]="descuentoAplicado() ? 'var(--success)' : 'var(--warning)'"
+                    style="width: 100%; color: white;"
+                    (click)="aplicarDescuento()">
+              {{ descuentoAplicado() ? '✅ Descuento Aplicado' : 'Aplicar Descuento' }}
+            </button>
           </div>
         }
 
@@ -184,20 +191,6 @@ interface ItemVenta {
             🖨️ Reimprimir Último Ticket
           </button>
         </div>
-        <!-- Cupón de Fidelización -->
-        @if (cuponDisponible()) {
-          <div style="margin-top: 12px; padding: 12px; background: var(--warning-light); border-radius: 8px; border: 1px solid var(--warning);">
-            <p style="margin: 0 0 8px 0; font-size: 0.85rem; font-weight: bold; color: #92400e;">
-              🎟️ Descuento del {{ cuponDisponible().porcentaje }}% disponible
-            </p>
-            <button class="btn-sm"
-                    [style.background]="descuentoAplicado() ? 'var(--success)' : 'var(--warning)'"
-                    style="width: 100%; color: white;"
-                    (click)="aplicarDescuento()">
-              {{ descuentoAplicado() ? '✅ Descuento Aplicado' : 'Aplicar Descuento' }}
-            </button>
-          </div>
-        }
       </div>
     </div>
 
@@ -255,7 +248,6 @@ export class PuntoVentaComponent implements AfterViewInit {
   descuentoFidelizacion = signal<number>(0);
   descuentoAplicado = signal<boolean>(false);
   cuponDisponible = signal<any>(null);
-
 
   async ngAfterViewInit() {
     setTimeout(() => this.inputBusqueda.nativeElement.focus(), 100);
@@ -369,7 +361,6 @@ export class PuntoVentaComponent implements AfterViewInit {
         cliente_fidelizacion: this.codigoFidelizacion.trim() || null
       };
 
-      // Mapeamos TODOS los items, incluyendo los de granel
       const detalles = this.itemsVenta().map(item => ({
         producto_id: item.producto.id?.startsWith('granel-') ? null : item.producto.id,
         cantidad: item.cantidad,
@@ -378,10 +369,8 @@ export class PuntoVentaComponent implements AfterViewInit {
         es_granel: item.producto.id?.startsWith('granel-') || false
       }));
 
-      // Llamada atómica al servidor (venta + detalle + stock)
       const resultado = await this.ventasSvc.registrarVenta(venta, detalles);
 
-      // Integración con fidelización
       if (this.codigoFidelizacion.trim() !== '') {
         await this.enviarAFidelizacion(
           this.codigoFidelizacion.trim(),
@@ -390,12 +379,12 @@ export class PuntoVentaComponent implements AfterViewInit {
         );
       }
 
-      // Imprimir ticket con el folio real generado en servidor
       const ventaParaTicket = {
         ...venta,
         folio: resultado.folio
       };
-      // ✅ Guardar la última venta ANTES de imprimir (para reimprimir después)
+
+      // Guardar la última venta ANTES de imprimir (para reimprimir después)
       this.ultimaVenta = {
         folio: resultado.folio,
         subtotal: this.subtotal(),
@@ -407,12 +396,11 @@ export class PuntoVentaComponent implements AfterViewInit {
         cantidad: item.cantidad,
         subtotal: item.subtotal
       }));
-      this.imprimirTicket(ventaParaTicket, this.itemsVenta());
 
+      this.imprimirTicket(ventaParaTicket, this.itemsVenta());
 
       this.notify.success(`Venta ${resultado.folio} cobrada y stock actualizado.`);
 
-      // Limpiar
       this.itemsVenta.set([]);
       this.ultimoProductoId.set(null);
       this.calcularTotales();
@@ -431,8 +419,8 @@ export class PuntoVentaComponent implements AfterViewInit {
   }
 
   async enviarAFidelizacion(codigoCliente: string, montoTotal: number, folioVenta: string) {
-    const urlFidelizacion = 'https://gwjfknklnktzdwhyflsa.supabase.co/functions/v1/recibir-venta-pos';
-    const keyFidelizacion = 'sb_publishable_-kmkxvwiihW8fGVWZ3Fmwg_Dgl7s4Bs';
+    const urlFidelizacion = `${environment.fidelizacionUrl}/functions/v1/recibir-venta-pos`;
+    const keyFidelizacion = environment.fidelizacionKey;
     try {
       const response = await fetch(urlFidelizacion, {
         method: 'POST',
@@ -514,16 +502,26 @@ export class PuntoVentaComponent implements AfterViewInit {
     const usuario = this.authSvc.usuarioActual()?.nombre || 'Cajero';
     const fecha = new Date().toLocaleString();
     const sucursal = this.obtenerNombreSucursal();
+
+    const nombreNegocio = this.escapeHtml(config?.nombre_negocio || 'MI NEGOCIO');
+    const tituloTicket  = this.escapeHtml(config?.ticket_titulo || 'TICKET DE VENTA');
+    const mensajeTicket = this.escapeHtml(config?.ticket_mensaje || '¡¡Gracias por su compra!');
+    const usuarioHtml   = this.escapeHtml(usuario);
+    const sucursalHtml  = this.escapeHtml(sucursal);
+    const fechaHtml     = this.escapeHtml(fecha);
+    const folioHtml     = this.escapeHtml(ventaData.folio);
+
     let filasHtml = '';
     detalles.forEach(d => {
       filasHtml += `
         <tr>
-          <td>${d.cantidad}</td>
-          <td>${d.producto.nombre}</td>
-          <td style="text-align: right;">$${d.subtotal.toFixed(0)}</td>
+          <td>${this.escapeHtml(d.cantidad)}</td>
+          <td>${this.escapeHtml(d.producto.nombre)}</td>
+          <td style="text-align: right;">$${this.escapeHtml(d.subtotal.toFixed(0))}</td>
         </tr>
       `;
     });
+
     const ticketHtml = `
       <!DOCTYPE html>
       <html>
@@ -541,13 +539,13 @@ export class PuntoVentaComponent implements AfterViewInit {
         </style>
       </head>
       <body>
-        <div class="text-center bold" style="font-size: 16px;">${config?.nombre_negocio || 'MI NEGOCIO'}</div>
-        <div class="text-center">${config?.ticket_titulo || 'TICKET DE VENTA'}</div>
-        <div class="text-center" style="font-size: 10px;">Sucursal: ${sucursal}</div>
-        <div class="text-center">${fecha}</div>
-        <div class="text-center">Atendido por: ${usuario}</div>
+        <div class="text-center bold" style="font-size: 16px;">${nombreNegocio}</div>
+        <div class="text-center">${tituloTicket}</div>
+        <div class="text-center" style="font-size: 10px;">Sucursal: ${sucursalHtml}</div>
+        <div class="text-center">${fechaHtml}</div>
+        <div class="text-center">Atendido por: ${usuarioHtml}</div>
         <div class="line"></div>
-        <div class="bold">Folio: ${ventaData.folio}</div>
+        <div class="bold">Folio: ${folioHtml}</div>
         <div class="line"></div>
         <table>
           <thead><tr><th width="15%">Cant</th><th width="60%">Producto</th><th width="25%" style="text-align: right;">Total</th></tr></thead>
@@ -555,15 +553,16 @@ export class PuntoVentaComponent implements AfterViewInit {
         </table>
         <div class="line"></div>
         <div style="text-align: right; margin-top: 5px;">
-          <div>Subtotal: $${ventaData.subtotal.toFixed(0)}</div>
-          <div>IVA (19%): $${ventaData.iva.toFixed(0)}</div>
-          <div class="total">TOTAL: $${ventaData.total.toFixed(0)}</div>
+          <div>Subtotal: $${this.escapeHtml(ventaData.subtotal.toFixed(0))}</div>
+          <div>IVA (19%): $${this.escapeHtml(ventaData.iva.toFixed(0))}</div>
+          <div class="total">TOTAL: $${this.escapeHtml(ventaData.total.toFixed(0))}</div>
         </div>
         <div class="line"></div>
-        <div class="text-center" style="margin-top: 10px; font-size: 10px;">${config?.ticket_mensaje || '¡¡Gracias por su compra!'}</div>
+        <div class="text-center" style="margin-top: 10px; font-size: 10px;">${mensajeTicket}</div>
       </body>
       </html>
     `;
+
     const iframe = document.createElement('iframe');
     iframe.style.position = 'absolute';
     iframe.style.width = '0px';
@@ -581,7 +580,6 @@ export class PuntoVentaComponent implements AfterViewInit {
     doc.write(ticketHtml);
     doc.close();
 
-// No dependemos de onload; usamos timeout y limpiamos SIEMPRE
     setTimeout(() => {
       try {
         iframe.contentWindow?.focus();
@@ -589,7 +587,6 @@ export class PuntoVentaComponent implements AfterViewInit {
       } catch (e) {
         console.error('Error al imprimir', e);
       }
-      // Limpiar el iframe pase lo que pase (éxito o cancelación)
       setTimeout(() => {
         if (document.body.contains(iframe)) document.body.removeChild(iframe);
       }, 500);
@@ -649,7 +646,6 @@ export class PuntoVentaComponent implements AfterViewInit {
   async verificarDescuentos(): Promise<void> {
     const codigo = this.codigoFidelizacion.trim();
 
-    // Si no hay código, limpiar cualquier cupón previo
     if (!codigo) {
       this.cuponDisponible.set(null);
       this.descuentoAplicado.set(false);
@@ -657,39 +653,37 @@ export class PuntoVentaComponent implements AfterViewInit {
     }
 
     try {
-      const response = await fetch('https://gwjfknklnktzdwhyflsa.supabase.co/functions/v1/obtener-descuentos-cliente', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': 'sb_publishable_-kmkxvwiihW8fGVWZ3Fmwg_Dgl7s4Bs'
-        },
-        body: JSON.stringify({ codigoCliente: codigo })
-      });
+      const response = await fetch(
+        `${environment.fidelizacionUrl}/functions/v1/obtener-descuentos-cliente`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': environment.fidelizacionKey
+          },
+          body: JSON.stringify({ codigoCliente: codigo })
+        }
+      );
 
       if (!response.ok) {
-        // Si la función falla, limpiar cupón por seguridad
         this.cuponDisponible.set(null);
         this.descuentoAplicado.set(false);
         return;
       }
 
-      // Leer el body UNA sola vez
       const data = await response.json();
 
-      // Si el cliente tiene descuentos disponibles
       if (data.descuentos && data.descuentos.length > 0) {
         const mejorDescuento = data.descuentos[0];
         this.cuponDisponible.set(mejorDescuento);
         this.notify.info(`🎟️ Cliente ${data.cliente?.nombre || 'desconocido'} tiene un descuento del ${mejorDescuento.porcentaje}% disponible.`);
       } else {
-        // Si NO tiene descuentos, limpiar cualquier cupón previo
         this.cuponDisponible.set(null);
         this.descuentoAplicado.set(false);
       }
 
     } catch (e) {
       console.error('Error consultando fidelización', e);
-      // Ante un error de red, limpiar cupón por seguridad
       this.cuponDisponible.set(null);
       this.descuentoAplicado.set(false);
     }
@@ -700,4 +694,13 @@ export class PuntoVentaComponent implements AfterViewInit {
     this.calcularTotales();
   }
 
+  private escapeHtml(valor: unknown): string {
+    if (valor === null || valor === undefined) return '';
+    return String(valor)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 }
