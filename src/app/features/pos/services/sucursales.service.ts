@@ -1,17 +1,20 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from '../../../core/services/supabase.service';
+import { AuthService } from '../../../core/services/auth.service';
 
 export interface Sucursal {
   id?: string;
   nombre: string;
   direccion?: string;
   telefono?: string;
-  activa: boolean;
+  activa?: boolean;
+  negocio_id?: string;
 }
 
 @Injectable({ providedIn: 'root' })
 export class SucursalesService {
   private supa = inject(SupabaseService);
+  private auth = inject(AuthService);
   private _sucursales = signal<Sucursal[]>([]);
   readonly sucursales = this._sucursales.asReadonly();
 
@@ -26,8 +29,22 @@ export class SucursalesService {
   }
 
   async crear(sucursal: Sucursal) {
-    const { data, error } = await this.supa.supabase.from('sucursales').insert([sucursal]).select().single();
+    const negocioId = sucursal.negocio_id ?? this.auth.usuarioActual()?.negocio_id;
+
+    const { data, error } = await this.supa.supabase
+      .from('sucursales')
+      .insert([{
+        nombre: sucursal.nombre,
+        direccion: sucursal.direccion || null,
+        telefono: sucursal.telefono || null,
+        activa: sucursal.activa ?? true,
+        negocio_id: negocioId || null
+      }])
+      .select()
+      .single();
+
     if (error) throw new Error(error.message);
     this._sucursales.update(l => [...l, data]);
+    return data;
   }
 }

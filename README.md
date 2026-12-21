@@ -1,4 +1,4 @@
-# Sistema POS
+# Sistema POS venta
 
 Punto de venta web con inventario, caja, reportes y fidelización de clientes.
 Construido con **Angular 18** y **Supabase** (Auth + Postgres + Edge Functions).
