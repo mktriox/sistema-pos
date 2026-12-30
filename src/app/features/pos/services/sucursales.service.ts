@@ -7,7 +7,7 @@ export interface Sucursal {
   nombre: string;
   direccion?: string;
   telefono?: string;
-  activa?: boolean;
+  activo?: boolean;
   negocio_id?: string;
 }
 
@@ -37,7 +37,7 @@ export class SucursalesService {
         nombre: sucursal.nombre,
         direccion: sucursal.direccion || null,
         telefono: sucursal.telefono || null,
-        activa: sucursal.activa ?? true,
+        activa: sucursal.activo ?? true,
         negocio_id: negocioId || null
       }])
       .select()
@@ -46,5 +46,31 @@ export class SucursalesService {
     if (error) throw new Error(error.message);
     this._sucursales.update(l => [...l, data]);
     return data;
+  }
+  async actualizar(id: string, cambios: Partial<Sucursal>) {
+    const payload: any = { ...cambios };
+    if (payload.nombre !== undefined) payload.nombre = payload.nombre.trim();
+    if (payload.direccion !== undefined) payload.direccion = payload.direccion?.trim() || null;
+    if (payload.telefono !== undefined) payload.telefono = payload.telefono?.trim() || null;
+
+    const { error } = await this.supa.supabase!
+      .from('sucursales')
+      .update(payload)
+      .eq('id', id);
+
+    if (error) throw new Error(error.message);
+    this._sucursales.update(list =>
+      list.map(s => s.id === id ? { ...s, ...payload } : s)
+    );
+  }
+
+  async eliminar(id: string) {
+    const { error } = await this.supa.supabase!
+      .from('sucursales')
+      .delete()
+      .eq('id', id);
+
+    if (error) throw new Error(error.message);
+    this._sucursales.update(list => list.filter(s => s.id !== id));
   }
 }

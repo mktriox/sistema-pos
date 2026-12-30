@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from '../../../core/services/supabase.service';
+import {contieneHtml, limpiarHtml} from "../../../core/utils/sanitize";
 
 export interface Producto {
   id?: string;
@@ -40,35 +41,77 @@ export class ProductosService {
   }
 
   async crear(producto: Producto) {
-    const { data, error } = await this.supa.supabase
-      .from('productos')
-      .insert([producto])
-      .select()
-      .single();
-
+    const { data, error } = await this.supa.supabase!.rpc('registrar_producto', {
+      p_codigo_barras: producto.codigo_barras,
+      p_nombre: producto.nombre,
+      p_precio_compra: producto.precio_compra,
+      p_precio_venta: producto.precio_venta,
+      p_stock_minimo: producto.stock_minimo,
+      p_unidad_medida: producto.unidad_medida,
+      p_impuesto_porcentaje: producto.impuesto_porcentaje,
+      p_departamento_id: producto.departamento_id ?? null
+    });
     if (error) throw new Error(error.message);
-    this._productos.update(list => [...list, data]);
+    await this.cargarProductos();
     return data;
   }
 
   async actualizar(id: string, cambios: Partial<Producto>) {
-    const { error } = await this.supa.supabase
-      .from('productos')
-      .update(cambios)
-      .eq('id', id);
+    if (cambios.nombre !== undefined) {
+      if (!limpiarHtml(cambios.nombre)) throw new Error('El nombre del producto es obligatorio');
+      if (contieneHtml(cambios.nombre)) {
+        throw new Error('El nombre del producto no puede contener < o >');
+      }
+      cambios.nombre = limpiarHtml(cambios.nombre);
+    }
+    if (cambios.descripcion && contieneHtml(cambios.descripcion)) {
+      throw new Error('La descripción no puede contener < o >');
+    }
+
+    const { error } = await this.supa.supabase!.rpc('actualizar_producto', {
+      p_id: id,
+      p_codigo_barras: cambios.codigo_barras ?? '',
+      p_nombre: cambios.nombre ?? '',
+      p_precio_compra: cambios.precio_compra ?? null,
+      p_precio_venta: cambios.precio_venta ?? null,
+      p_stock_minimo: cambios.stock_minimo ?? null,
+      p_unidad_medida: cambios.unidad_medida ?? null,
+      p_impuesto_porcentaje: cambios.impuesto_porcentaje ?? null,
+      p_departamento_id: cambios.departamento_id ?? null,
+      p_descripcion: cambios.descripcion ?? null,
+      p_activo: cambios.activo ?? true
+    });
 
     if (error) throw new Error(error.message);
-    this._productos.update(list => list.map(p => p.id === id ? { ...p, ...cambios } : p));
+    await this.cargarProductos();
   }
 
   async eliminar(id: string) {
-    const { error } = await this.supa.supabase
+    // Verificar si el producto tiene ventas asociadas
+    const { count, error: errCount } = await this.supa.supabase!
+      .from('ventas_detalle')
+      .select('id', { count: 'exact', head: true })
+      .eq('producto_id', id);
+
+    if (errCount) throw new Error(errCount.message);
+
+    if ((count ?? 0) > 0) {
+      const { error } = await this.supa.supabase!
+        .from('productos')
+        .update({ activo: false })
+        .eq('id', id);
+      if (error) throw new Error(error.message);
+      this._productos.update(list => list.map(p => p.id === id ? { ...p, activo: false } : p));
+      return { desactivado: true };
+    }
+
+    const { error } = await this.supa.supabase!
       .from('productos')
       .delete()
       .eq('id', id);
-
     if (error) throw new Error(error.message);
     this._productos.update(list => list.filter(p => p.id !== id));
+    return { desactivado: false };
   }
   async agregarStock(productoId: string, cantidad: number, motivo: string, usuarioId?: string) {
     const producto = this._productos().find(p => p.id === productoId);

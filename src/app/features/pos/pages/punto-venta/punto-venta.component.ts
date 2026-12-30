@@ -10,7 +10,7 @@ import { AuthService } from "../../../../core/services/auth.service";
 import { ConfiguracionPosService } from '../../services/configuracion-pos.service';
 import { SupabaseService } from "../../../../core/services/supabase.service";
 import { SucursalesService } from "../../services/sucursales.service";
-import {environment} from "../../../../../environments/environment";
+import { environment } from "../../../../../environments/environment";
 
 interface ItemVenta {
   producto: Producto;
@@ -37,7 +37,7 @@ interface ItemVenta {
 
       <!-- PANEL IZQUIERDO -->
       <div class="card panel-catalogo" style="display: flex; flex-direction: column; margin-bottom: 0;">
-        <div class="pos-buscador" style="display: flex; gap: 12px; margin-bottom: 20px; background: var(--bg-body); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+        <div class="pos-buscador" style="display: flex; gap: 12px; margin-bottom: 20px; background: var(--bg-body); padding: 12px; border-radius: 8px; border: 1px solid var(--border); position: relative;">
           <label style="font-weight: bold; color: var(--primary); margin: 0; display: flex; align-items: center;">Código:</label>
           <input
             #inputBusqueda
@@ -46,7 +46,53 @@ interface ItemVenta {
             style="flex: 1; font-size: 1.1rem; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);"
             (keyup.enter)="procesarEntrada(inputBusqueda.value); inputBusqueda.value = ''">
           <button class="btn-success" style="padding: 8px 16px;" (click)="procesarEntrada(inputBusqueda.value); inputBusqueda.value = ''">✓ Agregar</button>
+
+          <!-- Buscador manual -->
+          <input
+            #inputBuscarManual
+            type="text"
+            [ngModel]="busquedaManual()"
+            (ngModelChange)="onBusquedaManual($event)"
+            (keyup.escape)="cerrarBuscadorManual()"
+            (keyup.enter)="seleccionarPrimerResultado()"
+            placeholder="🔍 Buscar por nombre o código..."
+            style="flex: 1; font-size: 1rem; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
+          <button class="btn-primary" style="padding: 8px 16px;" (click)="onBusquedaManual(busquedaManual())">🔍 Buscar</button>
           <button class="btn-primary" style="padding: 8px 16px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;" (click)="abrirVentaLibre()">➕ Venta Libre</button>
+
+          <!-- Dropdown de resultados -->
+          @if (mostrarBuscadorManual() && busquedaManual().trim().length > 0) {
+            <div style="position: absolute; top: 100%; left: 0; right: 0; z-index: 1000; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-md); max-height: 320px; overflow-y: auto; margin-top: 4px;">
+              @if (productosManual().length === 0) {
+                <div style="padding: 12px 16px; color: var(--text-muted); font-size: 0.9rem;">
+                  No se encontraron productos para "{{ busquedaManual() }}".
+                </div>
+              } @else {
+                @for (p of productosManual(); track p.id) {
+                  <div (click)="seleccionarProductoManual(p)"
+                       style="display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; cursor: pointer; border-bottom: 1px solid var(--border);"
+                       onmouseover="this.style.background='var(--bg-body)'"
+                       onmouseout="this.style.background='transparent'">
+                    <div>
+                      <div style="font-weight: 600; color: var(--text-main);">{{ p.nombre }}</div>
+                      <div style="font-size: 0.8rem; color: var(--text-muted);">
+                        Código: {{ p.codigo_barras }}
+                        @if (p.departamento_id) {
+                          · {{ obtenerNombreDepartamento(p.departamento_id) }}
+                        }
+                      </div>
+                    </div>
+                    <div style="text-align: right;">
+                      <div style="font-weight: bold; color: var(--success);">$ {{ p.precio_venta | number:'1.0-0' }}</div>
+                      <div style="font-size: 0.8rem;" [style.color]="p.stock_actual <= 0 ? 'var(--danger)' : 'var(--text-muted)'">
+                        Stock: {{ p.stock_actual }} {{ p.unidad_medida }}
+                      </div>
+                    </div>
+                  </div>
+                }
+              }
+            </div>
+          }
         </div>
 
         <div style="background: var(--bg-body); padding: 12px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
@@ -228,7 +274,9 @@ export class PuntoVentaComponent implements AfterViewInit {
   private supa = inject(SupabaseService);
   public sucursalesSvc = inject(SucursalesService);
 
+
   @ViewChild('inputBusqueda') inputBusqueda!: ElementRef<HTMLInputElement>;
+  @ViewChild('inputBuscarManual') inputBuscarManual!: ElementRef<HTMLInputElement>;
 
   itemsVenta = signal<ItemVenta[]>([]);
   filtroDepartamento = signal<string>('');
@@ -248,6 +296,11 @@ export class PuntoVentaComponent implements AfterViewInit {
   descuentoFidelizacion = signal<number>(0);
   descuentoAplicado = signal<boolean>(false);
   cuponDisponible = signal<any>(null);
+
+  // Buscador manual de productos
+  busquedaManual = signal<string>('');
+  productosManual = signal<Producto[]>([]);
+  mostrarBuscadorManual = signal<boolean>(false);
 
   async ngAfterViewInit() {
     setTimeout(() => this.inputBusqueda.nativeElement.focus(), 100);
@@ -291,10 +344,59 @@ export class PuntoVentaComponent implements AfterViewInit {
     }
     if (producto) {
       this.agregarAlCarrito(producto);
+      this.cerrarBuscadorManual();
     } else {
-      this.notify.error(`Producto no encontrado: ${valorLimpio}`);
+      // Fallback: abrir buscador manual con el texto ingresado
+      this.busquedaManual.set(valorLimpio);
+      this.buscarProductoManual(valorLimpio);
+      this.notify.warning(`Código "${valorLimpio}" no encontrado. Selecciona un producto de la lista.`);
     }
     setTimeout(() => this.inputBusqueda.nativeElement.focus(), 50);
+  }
+
+  // ---- Buscador manual ----
+  onBusquedaManual(term: string) {
+    this.busquedaManual.set(term);
+    this.buscarProductoManual(term);
+  }
+
+  buscarProductoManual(term: string) {
+    const t = (term ?? '').trim().toLowerCase();
+    if (!t) {
+      this.productosManual.set([]);
+      this.mostrarBuscadorManual.set(false);
+      return;
+    }
+
+    const encontrados = this.productosSvc.productos().filter(p =>
+      p.codigo_barras?.toLowerCase().includes(t) ||
+      p.nombre?.toLowerCase().includes(t)
+    ).slice(0, 30);
+
+    this.productosManual.set(encontrados);
+    this.mostrarBuscadorManual.set(true);
+  }
+
+  seleccionarProductoManual(p: Producto) {
+    this.agregarAlCarrito(p);
+    this.cerrarBuscadorManual();
+    setTimeout(() => this.inputBusqueda.nativeElement.focus(), 50);
+  }
+
+  seleccionarPrimerResultado() {
+    const lista = this.productosManual();
+    if (lista.length > 0) this.seleccionarProductoManual(lista[0]);
+  }
+
+  cerrarBuscadorManual() {
+    this.busquedaManual.set('');
+    this.productosManual.set([]);
+    this.mostrarBuscadorManual.set(false);
+  }
+
+  obtenerNombreDepartamento(id?: string): string {
+    if (!id) return '';
+    return this.departamentos.departamentos().find(d => d.id === id)?.nombre || '';
   }
 
   agregarAlCarrito(producto: Producto) {
@@ -384,7 +486,6 @@ export class PuntoVentaComponent implements AfterViewInit {
         folio: resultado.folio
       };
 
-      // Guardar la última venta ANTES de imprimir (para reimprimir después)
       this.ultimaVenta = {
         folio: resultado.folio,
         subtotal: this.subtotal(),
@@ -410,6 +511,7 @@ export class PuntoVentaComponent implements AfterViewInit {
       this.inputBusqueda.nativeElement.value = '';
       this.cuponDisponible.set(null);
       this.descuentoAplicado.set(false);
+      this.cerrarBuscadorManual();
 
       setTimeout(() => this.inputBusqueda.nativeElement.focus(), 100);
 
@@ -449,6 +551,7 @@ export class PuntoVentaComponent implements AfterViewInit {
       this.inputBusqueda.nativeElement.value = '';
       this.cuponDisponible.set(null);
       this.descuentoAplicado.set(false);
+      this.cerrarBuscadorManual();
     }
   }
 

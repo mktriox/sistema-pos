@@ -14,7 +14,9 @@ import { NotificationService } from '../../../../core/services/notification.serv
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
         <div>
           <h2>🔄 Historial de Tickets / Devoluciones</h2>
-          <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">Selecciona una venta de la lista para ver sus productos y devolverlos.</p>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">
+            Selecciona una venta de la lista para ver sus productos y devolverlos.
+          </p>
         </div>
       </div>
 
@@ -26,7 +28,8 @@ import { NotificationService } from '../../../../core/services/notification.serv
         </div>
         <div class="form-group" style="flex: 2; min-width: 250px; margin: 0;">
           <label>Buscar por Folio</label>
-          <input type="text" [(ngModel)]="filtroFolio" (ngModelChange)="filtrarVentas()" placeholder="Ej: V-20261214-5542">
+          <input type="text" [(ngModel)]="filtroFolio" (ngModelChange)="filtrarVentas()"
+                 placeholder="Ej: V-20261214-5542">
         </div>
       </div>
 
@@ -35,7 +38,9 @@ import { NotificationService } from '../../../../core/services/notification.serv
 
         <!-- PANEL IZQUIERDO: Lista de ventas -->
         <div class="card" style="margin: 0; padding: 20px; overflow-y: auto; max-height: 600px;">
-          <h3 style="font-size: 0.9rem; margin-bottom: 12px;">VENTAS DEL DÍA ({{ ventasFiltradas().length }})</h3>
+          <h3 style="font-size: 0.9rem; margin-bottom: 12px;">
+            VENTAS DEL DÍA ({{ ventasFiltradas().length }})
+          </h3>
 
           <div class="table-container">
             <table>
@@ -48,7 +53,11 @@ import { NotificationService } from '../../../../core/services/notification.serv
               </thead>
               <tbody>
                 @if (ventasFiltradas().length === 0) {
-                  <tr><td colspan="3" style="text-align: center; padding: 20px; color: var(--text-muted);">No hay ventas para esta fecha.</td></tr>
+                  <tr>
+                    <td colspan="3" style="text-align: center; padding: 20px; color: var(--text-muted);">
+                      No hay ventas para esta fecha.
+                    </td>
+                  </tr>
                 }
                 @for (v of ventasFiltradas(); track v.id) {
                   <tr (click)="seleccionarVenta(v)"
@@ -56,7 +65,16 @@ import { NotificationService } from '../../../../core/services/notification.serv
                       style="cursor: pointer;">
                     <td><strong>{{ v.folio }}</strong></td>
                     <td>{{ v.fecha | date:'HH:mm' }}</td>
-                    <td><strong style="color: var(--success);">$ {{ v.total | number:'1.0-0' }}</strong></td>
+                    <td>
+                      <strong style="color: var(--success);">
+                        $ {{ (v.total - (v.monto_devuelto || 0)) | number:'1.0-0' }}
+                      </strong>
+                      @if (v.monto_devuelto > 0) {
+                        <small style="text-decoration: line-through; color: var(--text-muted); display: block; font-size: 0.7rem;">
+                          $ {{ v.total | number:'1.0-0' }}
+                        </small>
+                      }
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -69,14 +87,25 @@ import { NotificationService } from '../../../../core/services/notification.serv
           @if (ventaSeleccionada()) {
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
               <h3 style="margin: 0;">Ticket {{ ventaSeleccionada().folio }}</h3>
-              <span class="badge badge-info">Total: $ {{ ventaSeleccionada().total | number:'1.0-0' }}</span>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="badge badge-info">
+                  Total: $ {{ (ventaSeleccionada().total - (ventaSeleccionada().monto_devuelto || 0)) | number:'1.0-0' }}
+                </span>
+                @if (ventaSeleccionada().monto_devuelto > 0) {
+                  <small style="text-decoration: line-through; color: var(--text-muted);">
+                    $ {{ ventaSeleccionada().total | number:'1.0-0' }}
+                  </small>
+                }
+              </div>
             </div>
 
             <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px;">
               Fecha: {{ ventaSeleccionada().fecha | date:'dd/MM/yyyy HH:mm' }} |
               Pago: {{ ventaSeleccionada().metodo_pago || 'Efectivo' }}
               @if (ventaSeleccionada().monto_devuelto > 0) {
-                | <span style="color: var(--danger);">Devuelto: $ {{ ventaSeleccionada().monto_devuelto | number:'1.0-0' }}</span>
+                | <span style="color: var(--danger);">
+                    Devuelto: $ {{ ventaSeleccionada().monto_devuelto | number:'1.0-0' }}
+                  </span>
               }
             </div>
 
@@ -91,18 +120,41 @@ import { NotificationService } from '../../../../core/services/notification.serv
                 </tr>
                 </thead>
                 <tbody>
+                  @if (detallesVenta().length === 0) {
+                    <tr>
+                      <td colspan="4" style="text-align: center; padding: 16px; color: var(--text-muted);">
+                        Cargando detalle...
+                      </td>
+                    </tr>
+                  }
                   @for (detalle of detallesVenta(); track detalle.id) {
                     <tr>
                       <td><strong>{{ detalle.nombre }}</strong></td>
-                      <td>{{ detalle.cantidad }}</td>
+                      <td>
+                        {{ detalle.cantidad }}
+                        @if (detalle.ya_devuelto > 0) {
+                          <small style="color: var(--text-muted); display: block; font-size: 0.7rem;">
+                            {{ detalle.disponible }} disp.
+                          </small>
+                        }
+                      </td>
                       <td>$ {{ detalle.precio_unitario | number:'1.0-0' }}</td>
                       <td>
-                        <input type="number"
-                               [ngModel]="cantidadesDevolver()[detalle.id] || 0"
-                               (ngModelChange)="actualizarCantidadDevolver(detalle.id, $event)"
-                               [max]="detalle.cantidad"
-                               min="0"
-                               style="width: 70px; text-align: center;">
+                        @if (detalle.disponible > 0) {
+                          <input type="number"
+                                 [ngModel]="cantidadesDevolver()[detalle.id] || 0"
+                                 (ngModelChange)="actualizarCantidadDevolver(detalle.id, $event)"
+                                 [max]="detalle.disponible"
+                                 min="0"
+                                 style="width: 70px; text-align: center;">
+                        } @else {
+                          <span class="badge badge-warn">Devuelto completo</span>
+                        }
+                        @if (detalle.ya_devuelto > 0) {
+                          <small style="color: var(--text-muted); display: block; font-size: 0.7rem;">
+                            Ya devuelto: {{ detalle.ya_devuelto }} · Disp: {{ detalle.disponible }}
+                          </small>
+                        }
                       </td>
                     </tr>
                   }
@@ -112,7 +164,8 @@ import { NotificationService } from '../../../../core/services/notification.serv
 
             <div class="form-group">
               <label>Motivo de Devolución</label>
-              <input type="text" [(ngModel)]="motivo" placeholder="Ej: Producto defectuoso, cambio de producto...">
+              <input type="text" [(ngModel)]="motivo"
+                     placeholder="Ej: Producto defectuoso, cambio de producto...">
             </div>
 
             <div style="display: flex; gap: 10px; margin-top: 16px;">
@@ -121,7 +174,9 @@ import { NotificationService } from '../../../../core/services/notification.serv
                       [disabled]="totalDevolver() === 0">
                 ✅ Devolver Artículos (Total: $ {{ totalDevolver() | number:'1.0-0' }})
               </button>
-              <button class="btn-danger" style="background: transparent; border: 1px solid var(--border); color: var(--text-main);" (click)="cerrarDetalle()">
+              <button class="btn-danger"
+                      style="background: transparent; border: 1px solid var(--border); color: var(--text-main);"
+                      (click)="cerrarDetalle()">
                 Cancelar
               </button>
             </div>
@@ -188,23 +243,68 @@ export class DevolucionesComponent {
   async seleccionarVenta(venta: any) {
     this.ventaSeleccionada.set(venta);
     this.cantidadesDevolver.set({});
+    this.detallesVenta.set([]);
 
-    const { data: detalles } = await this.supa.supabase
+    // 1. Detalle de la venta
+    const { data: detalles, error } = await this.supa.supabase!
       .from('ventas_detalle')
-      .select('*, productos(nombre, codigo_barras)')
+      .select('id, cantidad, precio_unitario, subtotal, producto_id, productos(nombre, codigo_barras)')
       .eq('venta_id', venta.id);
 
-    if (detalles) {
-      const detallesConNombre = detalles.map(d => ({
+    if (error) {
+      console.error('Error cargando detalle:', error);
+      this.notify.error('No se pudo cargar el detalle: ' + error.message);
+      return;
+    }
+
+    // 2. Lo ya devuelto por producto en esta venta (dos pasos, sin !inner)
+    const { data: devs, error: errDevs } = await this.supa.supabase!
+      .from('devoluciones')
+      .select('id')
+      .eq('venta_id', venta.id);
+
+    if (errDevs) {
+      console.error('Error cargando devoluciones:', errDevs);
+    }
+
+    const devIds = (devs ?? []).map((d: any) => d.id);
+
+    let devueltos: any[] = [];
+    if (devIds.length > 0) {
+      const { data, error: errDet } = await this.supa.supabase!
+        .from('devoluciones_detalle')
+        .select('producto_id, cantidad')
+        .in('devolucion_id', devIds);
+
+      if (errDet) {
+        console.error('Error cargando devoluciones_detalle:', errDet);
+      } else {
+        devueltos = data ?? [];
+      }
+    }
+
+    const mapaDevueltos = new Map<string, number>();
+    devueltos.forEach((d: any) => {
+      mapaDevueltos.set(
+        d.producto_id,
+        (mapaDevueltos.get(d.producto_id) || 0) + Number(d.cantidad)
+      );
+    });
+
+    const detallesConNombre = (detalles ?? []).map((d: any) => {
+      const yaDevuelto = mapaDevueltos.get(d.producto_id) || 0;
+      return {
         id: d.id,
         producto_id: d.producto_id,
         nombre: d.productos?.nombre || 'Producto',
-        cantidad: d.cantidad,
+        cantidad: Number(d.cantidad),
+        ya_devuelto: yaDevuelto,
+        disponible: Math.max(0, Number(d.cantidad) - yaDevuelto),
         precio_unitario: d.precio_unitario,
         subtotal: d.subtotal
-      }));
-      this.detallesVenta.set(detallesConNombre);
-    }
+      };
+    });
+    this.detallesVenta.set(detallesConNombre);
   }
 
   cerrarDetalle() {
@@ -219,7 +319,7 @@ export class DevolucionesComponent {
     if (!detalle) return;
 
     if (cantidad < 0) cantidad = 0;
-    if (cantidad > detalle.cantidad) cantidad = detalle.cantidad;
+    if (cantidad > detalle.disponible) cantidad = detalle.disponible;
 
     this.cantidadesDevolver.update(map => ({ ...map, [detalleId]: cantidad }));
   }
@@ -239,56 +339,43 @@ export class DevolucionesComponent {
       return this.notify.error('Debes seleccionar al menos un producto para devolver');
     }
 
+    const items = detalles
+      .filter(d => (cantidades[d.id] || 0) > 0)
+      .map(d => ({
+        producto_id: d.producto_id,
+        cantidad: cantidades[d.id]
+      }));
+
+    if (items.length === 0) {
+      return this.notify.error('Debes seleccionar al menos un producto para devolver');
+    }
+
     try {
-      for (const detalle of detalles) {
-        const cantidad = cantidades[detalle.id] || 0;
-        if (cantidad <= 0) continue;
+      const { error } = await this.supa.supabase!.rpc('registrar_devolucion', {
+        p_venta_id: venta.id,
+        p_items: items,
+        p_motivo: this.motivo || 'Devolución en caja'
+      });
 
-        const montoDevuelto = cantidad * Number(detalle.precio_unitario);
-
-        await this.supa.supabase.from('devoluciones').insert([{
-          venta_id: venta.id,
-          producto_id: detalle.producto_id,
-          cantidad: cantidad,
-          monto_devuelto: montoDevuelto,
-          motivo: this.motivo,
-          usuario_id: this.authSvc.usuarioActual()?.id
-        }]);
-
-        const { data: prodData } = await this.supa.supabase
-          .from('productos')
-          .select('stock_actual')
-          .eq('id', detalle.producto_id)
-          .single();
-
-        if (prodData) {
-          await this.supa.supabase
-            .from('productos')
-            .update({ stock_actual: prodData.stock_actual + cantidad })
-            .eq('id', detalle.producto_id);
-
-          await this.supa.supabase.from('movimientos_inventario').insert([{
-            producto_id: detalle.producto_id,
-            cantidad: cantidad,
-            tipo: 'entrada',
-            motivo: `Devolución venta ${venta.folio}: ${this.motivo}`,
-            usuario_id: this.authSvc.usuarioActual()?.id
-          }]);
-        }
-      }
-
-      const nuevoMontoDevuelto = Number(venta.monto_devuelto || 0) + this.totalDevolver();
-      await this.supa.supabase
-        .from('ventas')
-        .update({ monto_devuelto: nuevoMontoDevuelto })
-        .eq('id', venta.id);
+      if (error) throw error;
 
       this.notify.success('Devolución procesada correctamente.');
-      this.cerrarDetalle();
-      this.cargarVentas(); // Recargar la lista
+      this.motivo = '';
+      this.cantidadesDevolver.set({});
 
+      // Recargar venta actualizada (monto_devuelto) y su detalle
+      const { data: ventaActualizada } = await this.supa.supabase!
+        .from('ventas')
+        .select('*')
+        .eq('id', venta.id)
+        .single();
+
+      if (ventaActualizada) {
+        await this.seleccionarVenta(ventaActualizada);
+      }
+      await this.cargarVentas();
     } catch (e: any) {
-      this.notify.error('Error al procesar devolución: ' + e.message);
+      this.notify.error('Error al procesar devolución: ' + (e.message ?? e));
     }
   }
 }

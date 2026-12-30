@@ -12,7 +12,9 @@ import { NotificationService } from '../../../../../core/services/notification.s
   template: `
     <div style="background: var(--bg-body); padding: 24px; border-radius: 8px; border: 1px solid var(--border); max-width: 600px;">
       <h2 style="color: var(--primary); margin-bottom: 20px;">🔧 Ajuste Manual de Inventario</h2>
-      <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">Usa esto para corregir diferencias (Ej: si el sistema dice 10 pero físicamente hay 8).</p>
+      <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">
+        Usa esto para corregir diferencias (Ej: si el sistema dice 10 pero físicamente hay 8).
+      </p>
 
       <div class="form-group">
         <label>Código del Producto</label>
@@ -22,7 +24,10 @@ import { NotificationService } from '../../../../../core/services/notification.s
       @if (productoSeleccionado()) {
         <div style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin: 16px 0;">
           <h3 style="margin: 0 0 8px 0; color: var(--primary);">{{ productoSeleccionado()?.nombre }}</h3>
-          <p style="margin: 0;">Stock en Sistema: <strong>{{ productoSeleccionado()?.stock_actual }} {{ productoSeleccionado()?.unidad_medida }}</strong></p>
+          <p style="margin: 0;">
+            Stock en Sistema:
+            <strong>{{ productoSeleccionado()?.stock_actual }} {{ productoSeleccionado()?.unidad_medida }}</strong>
+          </p>
         </div>
 
         <div class="form-group">

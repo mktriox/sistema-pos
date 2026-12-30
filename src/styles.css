@@ -15,7 +15,7 @@
   --bg-body: #f8fafc;
   --bg-card: #f1f5f9;
 
-  --text-main: #0f172a;
+  /*--text-main: #0f172a;*/
   --text-muted: #64748b;
 
   --border: #e2e8f0;
@@ -26,21 +26,45 @@
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 
+  /* Colores de contraste para badges (modo claro) */
+  --badge-info-bg: var(--primary-light);
+  --badge-info-text: #3730a3;
+  --badge-ok-bg: var(--success-light);
+  --badge-ok-text: #065f46;
+  --badge-warn-bg: var(--warning-light);
+  --badge-warn-text: #92400e;
+
+  --bg-th: #f8fafc;
+  --text-th: #64748b;
 }
-/*variables para el modo oscuro*/
-body.dark-mode{
-  --bg-body:#0f172a;
+
+/* Variables para el modo oscuro */
+body.dark-mode {
+  --bg-body: #0f172a;
   --bg-card: #1e293b;
   --text-main: #f8fafc;
   --text-muted: #94a3b8;
   --border: #334155;
   --primary-light: #3730a3;
   background: var(--bg-card);
+  color: var(--text-main);
 
-  /*Ajustes de sombras para que se vean oscuros*/
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.5);
-  --shadow-md: 0 4px 6px rgba(0,0,0,0.5);
+  /* Ajustes de sombras para que se vean oscuros */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.5);
+
+  /* Badges con contraste en modo oscuro */
+  --badge-info-bg: #312e81;
+  --badge-info-text: #c7d2fe;
+  --badge-ok-bg: #064e3b;
+  --badge-ok-text: #a7f3d0;
+  --badge-warn-bg: #78350f;
+  --badge-warn-text: #fde68a;
+
+  --bg-th: #1e293b;
+  --text-th: #94a3b8;
 }
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -64,6 +88,7 @@ body {
   overflow-x: hidden;
   transition: background-color 0.3s, color 0.3s;
 
+
   /* Fondo fijo que cubre toda la pantalla */
   background-color: var(--bg-body);
   background-attachment: fixed;
@@ -79,7 +104,7 @@ body::after {
   height: 250px;
 
   /* Ruta de la imagen */
-  background-image: url('/assets/logo-centro.png'); /* Ajusta la ruta si es necesario */
+  background-image: url('/assets/logo-centro.png');
   background-repeat: no-repeat;
   background-position: center center;
   background-size: cover;
@@ -90,14 +115,13 @@ body::after {
   /* 2. Opacidad muy baja para que sea una marca de agua */
   opacity: 0.54;
 
-  /* 3. Recorte circular con degradado (difumina los bordes para que no se vea el cuadrado) */
+  /* 3. Recorte circular con degradado */
   -webkit-mask-image: radial-gradient(circle, black 40%, transparent 70%);
   mask-image: radial-gradient(circle, black 40%, transparent 70%);
 
   z-index: -1;
   pointer-events: none;
 }
-
 
 .container {
   max-width: 1100px;
@@ -224,15 +248,19 @@ th, td {
 }
 
 th {
-  background: #f8fafc;
+  background: var(--bg-th);
   font-weight: 600;
-  color: var(--text-muted);
+  color: var(--text-th);
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-bottom: 2px solid var(--border);
 }
 
+/* Cabecera de tabla en modo oscuro para que no deslumbre */
+body.dark-mode th {
+   color: white;
+}
 tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--bg-card); }
 
@@ -246,9 +274,10 @@ tbody tr:hover { background: var(--bg-card); }
   font-weight: 600;
   letter-spacing: 0.025em;
 }
-.badge-ok { background: var(--success-light); color: #065f46; }
-.badge-warn { background: var(--warning-light); color: #92400e; }
-.badge-info { background: var(--primary-light); color: #3730a3; }
+
+.badge-ok { background: var(--badge-ok-bg); color: var(--badge-ok-text); }
+.badge-warn { background: var(--badge-warn-bg); color: var(--badge-warn-text); }
+.badge-info { background: var(--badge-info-bg); color: var(--badge-info-text); }
 
 .empty {
   text-align: center;
@@ -308,32 +337,28 @@ tbody tr:hover { background: var(--bg-card); }
     height: 150px;
     top: 10px;
     right: 10px;
-    opacity: 0.03; /* Aún más sutil en móvil */
+    opacity: 0.03;
   }
 }
+
 /* Ocultar la tarjeta de impresión en pantalla normal */
 .print-only { display: none; }
 
 @media print {
-  /* 1. Ocultamos absolutamente todo usando visibility */
   body * {
     visibility: hidden;
   }
 
-  /* 2. Hacemos visible SOLO la tarjeta y sus hijos */
   #tarjeta-impresion, #tarjeta-impresion * {
     visibility: visible;
   }
 
-  /* 3. Posicionamos la tarjeta arriba a la izquierda para que no se pierda en la hoja */
   #tarjeta-impresion {
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
     padding: 20px;
-    background-color: white !important; /* Asegura fondo blanco */
+    background-color: white !important;
   }
 }
-
-

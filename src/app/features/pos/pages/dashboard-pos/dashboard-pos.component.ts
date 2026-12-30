@@ -13,8 +13,8 @@ import { AuthService } from '../../../../core/services/auth.service';
       <!-- Cabecera con Botón de Abrir Caja -->
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
         <div>
-          <h1 style="margin-bottom: 4px;">Panel de Control POS</h1>
-          <p style="color: var(--text-muted); font-size: 0.9rem;">
+          <h1 style="margin-bottom: 4px; color:white">Panel de Control POS</h1>
+          <p style="color:white; font-size: 0.9rem;">
             Bienvenido a {{ configSvc.config()?.nombre_negocio || 'tu negocio' }}
           </p>
         </div>

@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
-import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { Component, inject, signal } from '@angular/core';
+import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
 import { NotificationService } from './core/services/notification.service';
 import { AuthService } from './core/services/auth.service';
 import { CommonModule } from '@angular/common';
+import { filter } from 'rxjs';
 
 @Component({
   selector: 'app-root',
@@ -11,17 +12,19 @@ import { CommonModule } from '@angular/common';
   template: `
     <div style="width: 100%; min-height: 100vh; padding: 12px 24px 0 24px; max-width: 1400px; margin: 0 auto;">
 
-      @if (auth.usuarioActual()) {
+      @if (mostrarHeader()) {
         <div class="header-pos" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
           <div>
-            <h1>Sistema POS</h1>
+            <h1 style="color: white;">Sistema POS</h1>
             <p style="color: var(--text-muted); margin-bottom: 20px;">
               Bienvenido, <strong>{{ auth.usuarioActual()?.nombre }}</strong>
             </p>
           </div>
 
           <div style="display: flex; gap: 12px; align-items: center;">
-            <button class="btn-primary btn-sm" style="background: #f1f5f9; color: #334155; border: 1px solid var(--border);" (click)="toggleTheme()">
+            <button class="btn-primary btn-sm"
+                    style="background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border);"
+                    (click)="toggleTheme()">
               @if (isDarkMode) { ☀️ Modo Claro } @else { 🌙 Modo Oscuro }
             </button>
             <button class="btn-danger btn-sm" (click)="auth.logout()">Cerrar Sesión</button>
@@ -30,11 +33,17 @@ import { CommonModule } from '@angular/common';
 
         <!-- Menú de navegación principal -->
         <nav class="tabs">
+          @if (auth.puedeOperar()) {
           <a routerLink="/pos" routerLinkActive="active" class="tab" [routerLinkActiveOptions]="{exact: true}">🏠 Inicio</a>
           <a routerLink="/pos/venta" routerLinkActive="active" class="tab">🛒 Ir a la Caja</a>
+          <a routerLink="/pos/productos" routerLinkActive="active" class="tab">📦 Productos</a>
+          <a routerLink="/pos/proveedores" routerLinkActive="active" class="tab">🚚 Proveedores</a>
+          <a routerLink="/pos/devoluciones" routerLinkActive="active" class="tab">↩️ Devoluciones</a>
+          }
 
           @if (auth.isAdmin()) {
             <a routerLink="/pos/ventas-reporte" routerLinkActive="active" class="tab">📊 Reportes Globales</a>
+            <a routerLink="/pos/ventas-diarias" routerLinkActive="active" class="tab">🧾 Ventas del Día</a>
           }
         </nav>
       }
@@ -85,9 +94,10 @@ import { CommonModule } from '@angular/common';
 export class AppComponent {
   readonly notifications = inject(NotificationService);
   readonly auth = inject(AuthService);
-
+  private router = inject(Router);
 
   isDarkMode = false;
+  private urlSignal = signal(this.router.url);
 
   constructor() {
     const savedTheme = localStorage.getItem('fid_theme');
@@ -95,6 +105,19 @@ export class AppComponent {
       this.isDarkMode = true;
       document.body.classList.add('dark-mode');
     }
+
+    this.router.events
+      .pipe(filter(e => e instanceof NavigationEnd))
+      .subscribe((e: any) => {
+        this.urlSignal.set(e.urlAfterRedirects || this.router.url);
+      });
+  }
+
+  mostrarHeader(): boolean {
+    this.urlSignal(); // dependencia reactiva para re-render
+    const url = this.router.url || '';
+    const enLogin = url.startsWith('/login');
+    return !!this.auth.usuarioActual() && !enLogin;
   }
 
   toggleTheme() {

@@ -28,7 +28,10 @@ import { NotificationService } from '../../../../../core/services/notification.s
         <div style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin: 16px 0;">
           <p style="margin: 0; font-size: 0.85rem; color: var(--text-muted);">Descripción:</p>
           <h3 style="margin: 4px 0 8px 0; color: var(--primary);">{{ productoSeleccionado()?.nombre }}</h3>
-          <p style="margin: 0; font-size: 1rem;">Cantidad Actual: <strong>{{ productoSeleccionado()?.stock_actual }} {{ productoSeleccionado()?.unidad_medida }}</strong></p>
+          <p style="margin: 0; font-size: 1rem;">
+            Cantidad Actual:
+            <strong>{{ productoSeleccionado()?.stock_actual }} {{ productoSeleccionado()?.unidad_medida }}</strong>
+          </p>
         </div>
 
         <div class="form-group">
@@ -87,11 +90,15 @@ export class AgregarStockComponent {
   async agregar() {
     const prod = this.productoSeleccionado();
     if (!prod) return;
-
     if (this.cantidadAgregar <= 0) return this.notify.error('La cantidad debe ser mayor a 0');
 
     try {
-      await this.productosSvc.agregarStock(prod.id!, this.cantidadAgregar, this.motivo, this.authSvc.usuarioActual()?.id);
+      await this.productosSvc.agregarStock(
+        prod.id!,
+        this.cantidadAgregar,
+        this.motivo,
+        this.authSvc.usuarioActual()?.id
+      );
       this.notify.success(`Se agregaron ${this.cantidadAgregar} ${prod.unidad_medida} a ${prod.nombre}`);
 
       this.productoSeleccionado.set(null);

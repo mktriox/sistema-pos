@@ -21,9 +21,15 @@ export class AuthService {
   private _usuarioActual = signal<Usuario | null>(null);
   readonly usuarioActual = this._usuarioActual.asReadonly();
 
-  readonly isAdmin = computed(() => {
+  readonly isAdmin  = computed(() => {
     const r = this._usuarioActual()?.rol;
     return r === 'admin' || r === 'superadmin';
+  });
+  readonly isVendedor = computed(() => this._usuarioActual()?.rol === 'vendedor');
+
+  readonly puedeOperar = computed(() => {
+    const r = this._usuarioActual()?.rol;
+    return r === 'admin' || r === 'superadmin'|| r === 'vendedor';
   });
 
   readonly isSuperAdmin = computed(() => this._usuarioActual()?.rol === 'superadmin');
@@ -108,4 +114,5 @@ export class AuthService {
     if (error) throw new Error(error.message);
     return data;
   }
+
 }

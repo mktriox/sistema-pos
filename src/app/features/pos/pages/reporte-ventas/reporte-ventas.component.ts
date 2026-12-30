@@ -35,13 +35,13 @@ import { NotificationService } from '../../../../core/services/notification.serv
       <!-- Resumen -->
       @if (ventas().length > 0) {
         <div style="display: flex; gap: 20px; margin-top: 24px; margin-bottom: 24px;">
-          <div class="card" style="flex: 1; padding: 16px; margin-bottom: 0; background: var(--success-light); border-color: var(--success);">
-            <p style="font-size: 0.8rem; font-weight: bold; color: #065f46;">TOTAL RECAUDADO</p>
-            <h3 style="font-size: 2rem; color: #065f46; margin: 0;">$ {{ totalPeriodo() | number:'1.0-0' }}</h3>
+          <div class="card" style="flex: 1; padding: 16px; margin-bottom: 0; background: var(--success); border-color: var(--success);">
+            <p style="font-size: 0.8rem; font-weight: bold; color: #ffffff; margin: 0 0 4px 0;">TOTAL RECAUDADO</p>
+            <h3 style="font-size: 2rem; color: #ffffff; margin: 0;">$ {{ totalPeriodo() | number:'1.0-0' }}</h3>
           </div>
-          <div class="card" style="flex: 1; padding: 16px; margin-bottom: 0; background: var(--primary-light); border-color: var(--primary);">
-            <p style="font-size: 0.8rem; font-weight: bold; color: #3730a3;">TRANSACCIONES</p>
-            <h3 style="font-size: 2rem; color: #3730a3; margin: 0;">{{ ventas().length }}</h3>
+          <div class="card" style="flex: 1; padding: 16px; margin-bottom: 0; background: var(--primary); border-color: var(--primary);">
+            <p style="font-size: 0.8rem; font-weight: bold; color: #ffffff; margin: 0 0 4px 0;">TRANSACCIONES</p>
+            <h3 style="font-size: 2rem; color: #ffffff; margin: 0;">{{ ventas().length }}</h3>
           </div>
         </div>
       }

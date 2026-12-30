@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductosService, Producto } from '../../services/productos.service';
 import { NotificationService } from '../../../../core/services/notification.service';
-import {DepartamentosService} from "../../services/departamentos.service";
+import { DepartamentosService } from '../../services/departamentos.service';
+import { AuthService } from '../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-lista-productos',
@@ -13,24 +14,29 @@ import {DepartamentosService} from "../../services/departamentos.service";
     <div class="card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
         <h2>📦 Catálogo de Productos</h2>
-        <button class="btn-primary" (click)="abrirModal()">+ Nuevo Producto</button>
+        @if (auth.puedeOperar()) {
+          <button class="btn-primary" (click)="abrirModal()">+ Nuevo Producto</button>
+        }
       </div>
 
       <div class="table-container">
         <table>
           <thead>
-            <tr>
-              <th>Código</th>
-              <th>Producto</th>
-              <th>Precio Venta</th>
-              <th>Stock</th>
+          <tr>
+            <th>Código</th>
+            <th>Producto</th>
+            <th>Precio Venta</th>
+            <th>Stock</th>
+            @if (auth.puedeOperar()) {
               <th>Acciones</th>
-              <th>Departamento</th>
-            </tr>
+            }
+            <th>Departamento</th>
+          </tr>
           </thead>
           <tbody>
             @for (p of productosSvc.productos(); track p.id) {
-              <tr [style.background]="p.stock_actual <= p.stock_minimo ? '#fef3c7' : ''">
+              <tr [style.background]="p.stock_actual <= p.stock_minimo ? (esModoOscuro() ? '#78350f' : '#fef3c7') : ''"
+                  [style.color]="p.stock_actual <= p.stock_minimo ? (esModoOscuro() ? '#fde68a' : '#92400e') : ''">
                 <td><span class="badge badge-info">{{ p.codigo_barras }}</span></td>
                 <td>
                   <strong>{{ p.nombre }}</strong>
@@ -40,11 +46,15 @@ import {DepartamentosService} from "../../services/departamentos.service";
                 </td>
                 <td>$ {{ p.precio_venta | number:'1.0-0' }}</td>
                 <td>{{ p.stock_actual }} {{ p.unidad_medida }}</td>
-                <td>
-                  <button class="btn-sm" style="background: #e0e7ff; color: #4338ca;" (click)="editar(p)">✏️</button>
-                  <button class="btn-sm" style="background: #fee2e2; color: #ef4444; margin-left: 4px;" (click)="eliminar(p.id!)">🗑️</button>
-                </td>
-                <td>{{obtenerNombreDepartamento(p.departamento_id)}}</td>
+                @if (auth.puedeOperar()) {
+                  <td>
+                    <button class="btn-sm" style="background: #e0e7ff; color: #4338ca;" (click)="editar(p)">✏️</button>
+                    @if (auth.isAdmin()) {
+                      <button class="btn-sm" style="background: #fee2e2; color: #ef4444; margin-left: 4px;" (click)="eliminar(p.id!)">🗑️</button>
+                    }
+                  </td>
+                }
+                <td>{{ obtenerNombreDepartamento(p.departamento_id) }}</td>
               </tr>
             }
           </tbody>
@@ -92,7 +102,12 @@ import {DepartamentosService} from "../../services/departamentos.service";
           <div class="grid-2">
             <div class="form-group">
               <label>Stock Actual</label>
-              <input type="number" [(ngModel)]="form.stock_actual">
+              <input type="number" [(ngModel)]="form.stock_actual" [disabled]="editandoId() !== null">
+              @if (editandoId() !== null) {
+                <small style="color: var(--text-muted); font-size: 0.7rem;">
+                  El stock se ajusta desde Inventario o Compras.
+                </small>
+              }
             </div>
             <div class="form-group">
               <label>Stock Mínimo (Alerta)</label>
@@ -128,6 +143,7 @@ export class ListaProductosComponent {
   public productosSvc = inject(ProductosService);
   private notify = inject(NotificationService);
   public departamentosSvc = inject(DepartamentosService);
+  public auth = inject(AuthService);
 
   modalAbierto = signal(false);
   editandoId = signal<string | null>(null);
@@ -156,6 +172,7 @@ export class ListaProductosComponent {
   }
 
   editar(p: Producto) {
+    if (!this.auth.puedeOperar()) return;
     this.editandoId.set(p.id!);
     this.form = { ...p };
     this.modalAbierto.set(true);
@@ -170,6 +187,7 @@ export class ListaProductosComponent {
 
     try {
       if (this.editandoId()) {
+        if (!this.auth.puedeOperar()) return this.notify.error('No autorizado para editar productos');
         await this.productosSvc.actualizar(this.editandoId()!, this.form);
         this.notify.success('Producto actualizado');
       } else {
@@ -183,10 +201,15 @@ export class ListaProductosComponent {
   }
 
   async eliminar(id: string) {
+    if (!this.auth.isAdmin()) return;
     if (!confirm('¿Eliminar este producto?')) return;
     try {
-      await this.productosSvc.eliminar(id);
-      this.notify.success('Producto eliminado');
+      const res: any = await this.productosSvc.eliminar(id);
+      if (res?.desactivado) {
+        this.notify.warning('El producto tiene ventas asociadas; se desactivó en lugar de eliminarse.');
+      } else {
+        this.notify.success('Producto eliminado');
+      }
     } catch (e: any) {
       this.notify.error(e.message);
     }
@@ -195,5 +218,9 @@ export class ListaProductosComponent {
   obtenerNombreDepartamento(id?: string): string {
     if (!id) return '-';
     return this.departamentosSvc.departamentos().find(d => d.id === id)?.nombre || '-';
+  }
+
+  esModoOscuro(): boolean {
+    return document.body.classList.contains('dark-mode');
   }
 }

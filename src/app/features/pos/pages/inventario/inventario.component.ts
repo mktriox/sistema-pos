@@ -1,10 +1,9 @@
-import { Component, inject, signal, ViewChild, ElementRef } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ProductosService, Producto } from '../../services/productos.service';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ProductosService } from '../../services/productos.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationService } from '../../../../core/services/notification.service';
-import {RouterLink, RouterLinkActive, RouterOutlet} from "@angular/router";
 
 @Component({
   selector: 'app-inventario',
@@ -49,59 +48,8 @@ import {RouterLink, RouterLinkActive, RouterOutlet} from "@angular/router";
   `]
 })
 export class InventarioComponent {
-  private productosSvc = inject(ProductosService);
-  private authSvc = inject(AuthService);
-  private notify = inject(NotificationService);
-
-  @ViewChild('inputCodigo') inputCodigo!: ElementRef<HTMLInputElement>;
-
-  codigoBusqueda = '';
-  productoSeleccionado = signal<Producto | null>(null);
-  cantidadAgregar = 1;
-  motivo = '';
-
-  buscarProducto() {
-    const codigo = this.codigoBusqueda.trim();
-    if (!codigo) return;
-
-    const prod = this.productosSvc.productos().find(p => p.codigo_barras === codigo);
-    if (prod) {
-      this.productoSeleccionado.set(prod);
-      this.cantidadAgregar = 1;
-      this.motivo = 'Entrada de inventario';
-    } else {
-      this.notify.error('Producto no encontrado');
-      this.productoSeleccionado.set(null);
-    }
-  }
-
-  async agregarInventario() {
-    const prod = this.productoSeleccionado();
-    if (!prod) return;
-
-    if (this.cantidadAgregar <= 0) {
-      return this.notify.error('La cantidad debe ser mayor a 0');
-    }
-
-    try {
-      await this.productosSvc.agregarStock(
-        prod.id!,
-        this.cantidadAgregar,
-        this.motivo,
-        this.authSvc.usuarioActual()?.id
-      );
-
-      this.notify.success(`Se agregaron ${this.cantidadAgregar} ${prod.unidad_medida} a ${prod.nombre}`);
-
-      // Limpiar y enfocar para el siguiente producto
-      this.productoSeleccionado.set(null);
-      this.codigoBusqueda = '';
-      this.cantidadAgregar = 1;
-      this.motivo = '';
-      this.inputCodigo.nativeElement.focus();
-
-    } catch (e: any) {
-      this.notify.error(e.message);
-    }
-  }
+  // Servicios inyectados para uso futuro de las vistas hijas
+  public productosSvc = inject(ProductosService);
+  public authSvc = inject(AuthService);
+  public notify = inject(NotificationService);
 }
