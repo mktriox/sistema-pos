@@ -102,8 +102,8 @@ import { AuthService } from '../../../../core/services/auth.service';
           <div class="grid-2">
             <div class="form-group">
               <label>Stock Actual</label>
-              <input type="number" [(ngModel)]="form.stock_actual" [disabled]="editandoId() !== null">
-              @if (editandoId() !== null) {
+              <input type="number" [(ngModel)]="form.stock_actual">
+              @if (editandoId() !== null && !auth.isAdmin()) {
                 <small style="color: var(--text-muted); font-size: 0.7rem;">
                   El stock se ajusta desde Inventario o Compras.
                 </small>

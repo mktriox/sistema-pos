@@ -10,7 +10,7 @@ import { AuthService } from "../../../../core/services/auth.service";
 import { ConfiguracionPosService } from '../../services/configuracion-pos.service';
 import { SupabaseService } from "../../../../core/services/supabase.service";
 import { SucursalesService } from "../../services/sucursales.service";
-import { environment } from "../../../../../environments/environment";
+import { FidelizacionBridgeService } from "../../../../core/services/fidelizacion-bridge.service";
 
 interface ItemVenta {
   producto: Producto;
@@ -201,30 +201,34 @@ interface ItemVenta {
           </div>
         </div>
 
-        <div style="margin-top: 16px; padding: 12px; background: var(--bg-body); border-radius: 8px; border: 1px dashed var(--border);">
-          <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px; display: block;">Código Fidelización (Opcional)</label>
-          <input
-            type="text"
-            [(ngModel)]="codigoFidelizacion"
-            (keyup.enter)="verificarDescuentos()"
-            (blur)="verificarDescuentos()"
-            placeholder="Ej: CLI-0001"
-            style="width: 100%; padding: 8px; font-size: 0.9rem; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
-        </div>
-
-        @if (cuponDisponible()) {
-          <div style="margin-top: 12px; padding: 12px; background: var(--warning-light); border-radius: 8px; border: 1px solid var(--warning);">
-            <p style="margin: 0 0 8px 0; font-size: 0.85rem; font-weight: bold; color: #92400e;">
-              🎟️ Descuento del {{ cuponDisponible().porcentaje }}% disponible
-            </p>
-            <button class="btn-sm"
-                    [style.background]="descuentoAplicado() ? 'var(--success)' : 'var(--warning)'"
-                    style="width: 100%; color: white;"
-                    (click)="aplicarDescuento()">
-              {{ descuentoAplicado() ? '✅ Descuento Aplicado' : 'Aplicar Descuento' }}
-            </button>
+        <!-- ===== BLOQUE FIDELIZACIÓN (solo si está activa) ===== -->
+        @if (fidelizacionEnabled) {
+          <div style="margin-top: 16px; padding: 12px; background: var(--bg-body); border-radius: 8px; border: 1px dashed var(--border);">
+            <label style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 4px; display: block;">Código Fidelización (Opcional)</label>
+            <input
+              type="text"
+              [(ngModel)]="codigoFidelizacion"
+              (keyup.enter)="verificarDescuentos()"
+              (blur)="verificarDescuentos()"
+              placeholder="Ej: CLI-0001"
+              style="width: 100%; padding: 8px; font-size: 0.9rem; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);">
           </div>
+
+          @if (cuponDisponible()) {
+            <div style="margin-top: 12px; padding: 12px; background: var(--warning-light); border-radius: 8px; border: 1px solid var(--warning);">
+              <p style="margin: 0 0 8px 0; font-size: 0.85rem; font-weight: bold; color: #92400e;">
+                🎟️ Descuento del {{ cuponDisponible().porcentaje }}% disponible
+              </p>
+              <button class="btn-sm"
+                      [style.background]="descuentoAplicado() ? 'var(--success)' : 'var(--warning)'"
+                      style="width: 100%; color: white;"
+                      (click)="aplicarDescuento()">
+                {{ descuentoAplicado() ? '✅ Descuento Aplicado' : 'Aplicar Descuento' }}
+              </button>
+            </div>
+          }
         }
+        <!-- ===== FIN BLOQUE FIDELIZACIÓN ===== -->
 
         <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 16px;">
           <button class="btn-success" style="padding: 16px; font-size: 1.2rem; font-weight: bold;" (click)="cobrar()" [disabled]="itemsVenta().length === 0">
@@ -274,10 +278,11 @@ export class PuntoVentaComponent implements AfterViewInit {
   private supa = inject(SupabaseService);
   public sucursalesSvc = inject(SucursalesService);
 
-
+  private fidelizacionBridge = inject(FidelizacionBridgeService);
   @ViewChild('inputBusqueda') inputBusqueda!: ElementRef<HTMLInputElement>;
   @ViewChild('inputBuscarManual') inputBuscarManual!: ElementRef<HTMLInputElement>;
 
+  fidelizacionEnabled = this.fidelizacionBridge.enabled;
   itemsVenta = signal<ItemVenta[]>([]);
   filtroDepartamento = signal<string>('');
   ultimoProductoId = signal<string | null>(null);
@@ -434,7 +439,7 @@ export class PuntoVentaComponent implements AfterViewInit {
     const totalConIva = this.itemsVenta().reduce((acc, item) => acc + item.subtotal, 0);
 
     let totalConDescuento = totalConIva;
-    if (this.descuentoAplicado() && this.cuponDisponible()) {
+    if (this.fidelizacionEnabled && this.descuentoAplicado() && this.cuponDisponible()) {
       const porcentaje = this.cuponDisponible().porcentaje;
       totalConDescuento = totalConIva * (1 - porcentaje / 100);
     }
@@ -460,7 +465,7 @@ export class PuntoVentaComponent implements AfterViewInit {
         total: this.total(),
         metodo_pago: this.metodoPago(),
         sucursal_id: this.sucursalActiva(),
-        cliente_fidelizacion: this.codigoFidelizacion.trim() || null
+        cliente_fidelizacion: this.fidelizacionEnabled ? (this.codigoFidelizacion.trim() || null) : null
       };
 
       const detalles = this.itemsVenta().map(item => ({
@@ -473,7 +478,8 @@ export class PuntoVentaComponent implements AfterViewInit {
 
       const resultado = await this.ventasSvc.registrarVenta(venta, detalles);
 
-      if (this.codigoFidelizacion.trim() !== '') {
+      // Solo enviar a fidelización si está activa Y hay código de cliente
+      if (this.fidelizacionEnabled && this.codigoFidelizacion.trim() !== '') {
         await this.enviarAFidelizacion(
           this.codigoFidelizacion.trim(),
           this.total(),
@@ -521,24 +527,15 @@ export class PuntoVentaComponent implements AfterViewInit {
   }
 
   async enviarAFidelizacion(codigoCliente: string, montoTotal: number, folioVenta: string) {
-    const urlFidelizacion = `${environment.fidelizacionUrl}/functions/v1/recibir-venta-pos`;
-    const keyFidelizacion = environment.fidelizacionKey;
-    try {
-      const response = await fetch(urlFidelizacion, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': keyFidelizacion },
-        body: JSON.stringify({ codigoCliente, montoTotal, folioVenta })
-      });
-      if (response.ok) {
-        this.notify.success('Compra sumada al sistema de fidelización');
-      } else {
-        const errorData = await response.json();
-        this.notify.warning('No se pudo sumar a fidelización: ' + errorData.error);
-      }
-    } catch (error) {
-      console.error('Error conectando a fidelización', error);
+    const result = await this.fidelizacionBridge.enviarVenta(codigoCliente, montoTotal, folioVenta);
+    if (result.ok) {
+      this.notify.success('Compra sumada al sistema de fidelización');
+    } else if (result.reason === 'http-error') {
+      this.notify.warning('No se pudo sumar a fidelización: ' + (result.data?.error || 'error desconocido'));
+    } else if (result.reason === 'network') {
       this.notify.warning('Error de red al conectar con fidelización');
     }
+    // reason === 'disabled' → silencio total (no debería llegar aquí por el @if del template)
   }
 
   cancelarVenta() {
@@ -747,6 +744,13 @@ export class PuntoVentaComponent implements AfterViewInit {
   }
 
   async verificarDescuentos(): Promise<void> {
+    // Si fidelización está desactivada, no hacer nada
+    if (!this.fidelizacionEnabled) {
+      this.cuponDisponible.set(null);
+      this.descuentoAplicado.set(false);
+      return;
+    }
+
     const codigo = this.codigoFidelizacion.trim();
 
     if (!codigo) {
@@ -755,38 +759,21 @@ export class PuntoVentaComponent implements AfterViewInit {
       return;
     }
 
-    try {
-      const response = await fetch(
-        `${environment.fidelizacionUrl}/functions/v1/obtener-descuentos-cliente`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'apikey': environment.fidelizacionKey
-          },
-          body: JSON.stringify({ codigoCliente: codigo })
-        }
-      );
+    const result = await this.fidelizacionBridge.obtenerDescuentos(codigo);
 
-      if (!response.ok) {
-        this.cuponDisponible.set(null);
-        this.descuentoAplicado.set(false);
-        return;
-      }
+    if (!result.ok || !result.data) {
+      this.cuponDisponible.set(null);
+      this.descuentoAplicado.set(false);
+      return;
+    }
 
-      const data = await response.json();
+    const data = result.data;
 
-      if (data.descuentos && data.descuentos.length > 0) {
-        const mejorDescuento = data.descuentos[0];
-        this.cuponDisponible.set(mejorDescuento);
-        this.notify.info(`🎟️ Cliente ${data.cliente?.nombre || 'desconocido'} tiene un descuento del ${mejorDescuento.porcentaje}% disponible.`);
-      } else {
-        this.cuponDisponible.set(null);
-        this.descuentoAplicado.set(false);
-      }
-
-    } catch (e) {
-      console.error('Error consultando fidelización', e);
+    if (data.descuentos && data.descuentos.length > 0) {
+      const mejorDescuento = data.descuentos[0];
+      this.cuponDisponible.set(mejorDescuento);
+      this.notify.info(`🎟️ Cliente ${data.cliente?.nombre || 'desconocido'} tiene un descuento del ${mejorDescuento.porcentaje}% disponible.`);
+    } else {
       this.cuponDisponible.set(null);
       this.descuentoAplicado.set(false);
     }

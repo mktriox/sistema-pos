@@ -79,7 +79,8 @@ export class ProductosService {
       p_impuesto_porcentaje: cambios.impuesto_porcentaje ?? null,
       p_departamento_id: cambios.departamento_id ?? null,
       p_descripcion: cambios.descripcion ?? null,
-      p_activo: cambios.activo ?? true
+      p_activo: cambios.activo ?? true,
+      p_stock_actual: cambios.stock_actual ?? null
     });
 
     if (error) throw new Error(error.message);
