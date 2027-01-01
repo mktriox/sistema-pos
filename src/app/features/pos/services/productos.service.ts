@@ -68,7 +68,7 @@ export class ProductosService {
       throw new Error('La descripción no puede contener < o >');
     }
 
-    const { error } = await this.supa.supabase!.rpc('actualizar_producto', {
+    const { error } = await this.supa.supabase!.rpc('actualizar_producto_v2', {
       p_id: id,
       p_codigo_barras: cambios.codigo_barras ?? '',
       p_nombre: cambios.nombre ?? '',
